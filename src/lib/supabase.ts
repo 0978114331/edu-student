@@ -1,19 +1,23 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createMockSupabaseClient } from './supabaseMock';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Missing Supabase env vars. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env');
+  console.warn('[AI Studio] Missing Supabase env vars — using in-memory/localStorage mock client');
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-  },
-});
+export const supabase: SupabaseClient =
+  supabaseUrl && supabaseAnonKey
+    ? createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      })
+    : (createMockSupabaseClient() as unknown as SupabaseClient);
 
 export type Plan = 'free' | 'pro';
 export type Role = 'user' | 'admin';
@@ -62,6 +66,7 @@ export interface Resource {
   type: string;
   category: string | null;
   image_url: string | null;
+  content_url?: string | null;
   is_premium: boolean;
   rating: number;
   created_at: string;

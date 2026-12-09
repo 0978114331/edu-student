@@ -11,7 +11,7 @@ import {
   Zap,
   ArrowRight,
 } from 'lucide-react';
-import type { AITool, UsageLog } from '@/lib/supabase';
+import type { AITool } from '@/lib/supabase';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';

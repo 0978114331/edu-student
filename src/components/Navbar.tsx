@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Brain, Menu, X, Sun, Moon, LayoutDashboard, LogOut, User, Languages, Shield } from 'lucide-react';
+import { Menu, X, Sun, Moon, LayoutDashboard, LogOut, User, Languages, Shield } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useLang } from '@/context/LanguageContext';

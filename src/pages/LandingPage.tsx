@@ -210,8 +210,8 @@ export default function LandingPage() {
           <p className="text-slate-500 dark:text-slate-400 mt-2">{t('section.testimonials.desc')}</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map((tm) => (
-            <div key={tm.id} className="card p-6">
+          {testimonials.map((tm, i) => (
+            <div key={tm.id ?? `${tm.name}-${i}`} className="card p-6">
               <div className="flex gap-1 mb-3">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <Star key={i} className={`w-4 h-4 ${i < tm.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />

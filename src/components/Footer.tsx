@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Brain, Github, Twitter, Facebook, Youtube, Mail } from 'lucide-react';
+import { Github, Twitter, Facebook, Youtube, Mail } from 'lucide-react';
 import { useLang } from '@/context/LanguageContext';
 
 const SOCIALS = [

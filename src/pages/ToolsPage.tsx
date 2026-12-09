@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, SlidersHorizontal, Star } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import type { AITool } from '@/lib/supabase';
 import { supabase } from '@/lib/supabase';
-import { TOOL_CATEGORIES, getToolIcon } from '@/data/catalog';
+import { TOOL_CATEGORIES } from '@/data/catalog';
 import ToolCard from '@/components/ToolCard';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';

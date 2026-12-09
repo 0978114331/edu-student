@@ -46,6 +46,8 @@ export default function AuthPage({ mode }: AuthShellProps) {
     setGoogleLoading(false);
     if (result.error) {
       setError(result.error);
+    } else if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
+      navigate('/dashboard');
     }
     // On success, Supabase redirects to Google OAuth → back to /dashboard
   }
