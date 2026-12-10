@@ -1,6 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { mapGeminiError } from '../_lib/aiPrompts';
-import { runToolPrompt } from '../_lib/gemini';
+import { getToolSystemInstruction, mapGeminiError } from '../_lib/aiPrompts';
+import { getEnginePreference, hasBinaryPdfAttachment } from '../_lib/aiRouter';
+import { isGeminiConfigured, runToolPrompt } from '../_lib/gemini';
+import {
+  isOpenAiConfigured,
+  OpenAiRequestError,
+  runOpenAiPrompt,
+} from '../_lib/openai';
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.statusCode = status;
@@ -28,6 +34,19 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};
   return JSON.parse(raw) as Record<string, unknown>;
+}
+
+function shouldFallbackFromOpenAi(err: unknown): boolean {
+  if (err instanceof OpenAiRequestError) {
+    return (
+      err.code === 'OPENAI_API_KEY_MISSING' ||
+      err.code === 'OPENAI_BILLING_REQUIRED' ||
+      err.code === 'OPENAI_KEY_INVALID' ||
+      err.code === 'OPENAI_RATE_LIMIT' ||
+      err.status >= 500
+    );
+  }
+  return false;
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -61,15 +80,54 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return;
     }
 
+    const slug = typeof body.slug === 'string' ? body.slug : 'ai-chat';
+    const name = typeof body.name === 'string' ? body.name : undefined;
+    const description = typeof body.description === 'string' ? body.description : undefined;
+    const input = typeof body.input === 'string' ? body.input : '';
+    const lang = typeof body.lang === 'string' ? body.lang : undefined;
+
+    const hasPdf = hasBinaryPdfAttachment([{ attachments: body.attachments }]);
+    const preferOpenAi = getEnginePreference(slug) === 'openai' && !hasPdf;
+    const geminiReady = isGeminiConfigured();
+    const openAiReady = isOpenAiConfigured();
+
+    if (preferOpenAi && openAiReady) {
+      try {
+        const output = await runOpenAiPrompt({
+          input,
+          attachments: body.attachments,
+          systemInstruction: getToolSystemInstruction(slug, name, description, lang),
+          model: 'gpt-4o',
+        });
+        sendJson(res, 200, { output, engine: 'openai', model: 'gpt-4o' });
+        return;
+      } catch (openAiErr) {
+        if (!geminiReady || !shouldFallbackFromOpenAi(openAiErr)) {
+          throw openAiErr;
+        }
+      }
+    }
+
+    if (!geminiReady && openAiReady && !hasPdf) {
+      const output = await runOpenAiPrompt({
+        input,
+        attachments: body.attachments,
+        systemInstruction: getToolSystemInstruction(slug, name, description, lang),
+        model: 'gpt-4o',
+      });
+      sendJson(res, 200, { output, engine: 'openai', model: 'gpt-4o' });
+      return;
+    }
+
     const output = await runToolPrompt({
-      slug: typeof body.slug === 'string' ? body.slug : 'ai-chat',
-      name: typeof body.name === 'string' ? body.name : undefined,
-      description: typeof body.description === 'string' ? body.description : undefined,
-      input: typeof body.input === 'string' ? body.input : '',
+      slug,
+      name,
+      description,
+      input,
       attachments: body.attachments,
-      lang: typeof body.lang === 'string' ? body.lang : undefined,
+      lang,
     });
-    sendJson(res, 200, { output });
+    sendJson(res, 200, { output, engine: 'gemini', model: 'gemini-4-hydrogen' });
   } catch (err) {
     const mapped = mapGeminiError(err);
     if (!res.headersSent) {

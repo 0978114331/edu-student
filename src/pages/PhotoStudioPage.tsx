@@ -25,8 +25,11 @@ import {
   ATTIRE_PRESETS,
   BACKGROUND_PRESETS,
   FRAME_PRESETS,
+  PHOTO_OUTFIT_TEMPLATES,
   PHOTO_SIZE_PRESETS,
+  buildOutfitGarmentCanvas,
   computeCoverDrawRect,
+  computeOutfitOverlayRect,
   computePrintSheetGrid,
   createDemoPortraitDataUrl,
   drawAttireOverlay,
@@ -34,6 +37,7 @@ import {
   drawFrameOverlay,
   type AttirePresetId,
   type FramePresetId,
+  type OutfitTemplate,
   type PhotoSizeId,
 } from '@/lib/photoStudio';
 import {
@@ -41,6 +45,8 @@ import {
   buildCutoutCanvas,
   segmentPortraitForeground,
 } from '@/lib/bgRemoval';
+import { runVirtualTryOn } from '@/lib/aiClient';
+import { formatFriendlyAiError } from '@/lib/toolPrompts';
 
 type ToolMode = 'move' | 'erase' | 'restore';
 
@@ -49,6 +55,7 @@ export default function PhotoStudioPage() {
   const isKm = lang === 'km';
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const outfitInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [sourceImg, setSourceImg] = useState<HTMLImageElement | null>(null);
@@ -65,13 +72,20 @@ export default function PhotoStudioPage() {
   const [isRemovingBg, setIsRemovingBg] = useState(false);
   const [bgError, setBgError] = useState<string | null>(null);
 
-  // Studio controls
-  const [sizeId, setSizeId] = useState<PhotoSizeId>('4x5');
+  // Studio controls (4x6 cm ID Standard by default)
+  const [sizeId, setSizeId] = useState<PhotoSizeId>('4x6');
   const [bgColor, setBgColor] = useState<string>('#1d4ed8');
   const [spotlight, setSpotlight] = useState<boolean>(true);
   const [frameId, setFrameId] = useState<FramePresetId>('none');
   const [attireId, setAttireId] = useState<AttirePresetId>('none');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [customOutfitUrl, setCustomOutfitUrl] = useState<string | null>(null);
+  const [outfitGarmentCanvas, setOutfitGarmentCanvas] = useState<HTMLCanvasElement | null>(null);
   const [collarOffset, setCollarOffset] = useState<number>(0);
+  const [outfitScale, setOutfitScale] = useState<number>(100);
+  const [isAiBlendingOutfit, setIsAiBlendingOutfit] = useState(false);
+  const [tryOnError, setTryOnError] = useState<string | null>(null);
+  const [preTryOnImg, setPreTryOnImg] = useState<HTMLImageElement | null>(null);
 
   // Image transform & color adjustments
   const [zoom, setZoom] = useState<number>(1);
@@ -146,16 +160,140 @@ export default function PhotoStudioPage() {
     }
   }, [sourceImg, loadImageUrl]);
 
+  const selectedTemplate: OutfitTemplate | undefined = useMemo(
+    () => PHOTO_OUTFIT_TEMPLATES.find((o) => o.id === selectedTemplateId),
+    [selectedTemplateId]
+  );
+
+  // Build transparent extracted suit torso whenever a real outfit template or custom suit is selected
+  useEffect(() => {
+    const targetUrl =
+      selectedTemplateId === 'custom' ? customOutfitUrl : selectedTemplate?.imageUrl ?? null;
+
+    if (!targetUrl) {
+      setOutfitGarmentCanvas(null);
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (cancelled) return;
+      const topFrac = selectedTemplate?.collarTopFrac ?? 0.52;
+      const dropFrac = selectedTemplate?.throatDropFrac ?? 0.20;
+      const garment = buildOutfitGarmentCanvas(img, topFrac, dropFrac);
+      setOutfitGarmentCanvas(garment);
+    };
+    img.onerror = () => {
+      if (!cancelled) setOutfitGarmentCanvas(null);
+    };
+    img.src = targetUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTemplateId, selectedTemplate, customOutfitUrl]);
+
   const handleFileChange = (file?: File | null) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         const cleanName = file.name.replace(/\.[^.]+$/, '') || 'photo';
+        setPreTryOnImg(null);
+        setTryOnError(null);
         loadImageUrl(reader.result, cleanName);
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleCustomOutfitChange = (file?: File | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCustomOutfitUrl(reader.result);
+        setSelectedTemplateId('custom');
+        setAttireId('none');
+        setTryOnError(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAiVirtualTryOn = async () => {
+    if (!sourceImg || isAiBlendingOutfit) return;
+    const templateUrl =
+      selectedTemplateId === 'custom' ? customOutfitUrl : selectedTemplate?.imageUrl ?? null;
+    if (!templateUrl && attireId === 'none') return;
+
+    setIsAiBlendingOutfit(true);
+    setTryOnError(null);
+
+    try {
+      // Encode current portrait image (cutout or original) into JPEG dataUrl
+      const personCanvas = document.createElement('canvas');
+      const maxDim = 1024;
+      const srcW = sourceImg.naturalWidth || sourceImg.width;
+      const srcH = sourceImg.naturalHeight || sourceImg.height;
+      const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+      personCanvas.width = Math.max(256, Math.round(srcW * scale));
+      personCanvas.height = Math.max(256, Math.round(srcH * scale));
+      const pCtx = personCanvas.getContext('2d');
+      if (!pCtx) throw new Error('Canvas unavailable');
+      pCtx.drawImage(sourceImg, 0, 0, personCanvas.width, personCanvas.height);
+      const personDataUrl = personCanvas.toDataURL('image/jpeg', 0.9);
+
+      let outfitDataUrl: string | undefined;
+      if (templateUrl) {
+        const outfitImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const im = new Image();
+          im.crossOrigin = 'anonymous';
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error('Could not load selected outfit photo.'));
+          im.src = templateUrl;
+        });
+        const oCanvas = document.createElement('canvas');
+        const oScale = Math.min(1, 1024 / Math.max(outfitImg.naturalWidth, outfitImg.naturalHeight));
+        oCanvas.width = Math.max(256, Math.round(outfitImg.naturalWidth * oScale));
+        oCanvas.height = Math.max(256, Math.round(outfitImg.naturalHeight * oScale));
+        const oCtx = oCanvas.getContext('2d');
+        if (oCtx) {
+          oCtx.drawImage(outfitImg, 0, 0, oCanvas.width, oCanvas.height);
+          outfitDataUrl = oCanvas.toDataURL('image/jpeg', 0.88);
+        }
+      }
+
+      const description =
+        selectedTemplate?.description ||
+        (attireId !== 'none'
+          ? ATTIRE_PRESETS.find((a) => a.id === attireId)?.labelEn
+          : undefined) ||
+        'Formal dark blazer suit with crisp white collared dress shirt';
+
+      const res = await runVirtualTryOn({
+        personDataUrl,
+        outfitDataUrl,
+        outfitDescription: description,
+        bgHex: bgColor,
+        sizeLabel: activePreset.dimensionsCm,
+      });
+
+      if (!preTryOnImg) {
+        setPreTryOnImg(sourceImg);
+      }
+      // Clear local overlay once photorealistic AI blend takes over
+      setSelectedTemplateId(null);
+      setAttireId('none');
+      loadImageUrl(res.imageDataUrl, `${sourceName}-ai-suit`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI Virtual Try-On failed.';
+      setTryOnError(formatFriendlyAiError(msg, isKm));
+    } finally {
+      setIsAiBlendingOutfit(false);
+    }
   };
 
   const handleRemoveBackground = async () => {
@@ -188,6 +326,10 @@ export default function PhotoStudioPage() {
     setCutoutMask(null);
     setCutoutCanvas(null);
     setToolMode('move');
+    if (preTryOnImg) {
+      setSourceImg(preTryOnImg);
+      setPreTryOnImg(null);
+    }
   };
 
   const renderComposition = useCallback(
@@ -218,8 +360,37 @@ export default function PhotoStudioPage() {
         ctx.restore();
       }
 
-      // 3. Optional formal outfit collar overlay
-      if (attireId !== 'none') {
+      // 3. Optional real photographic suit overlay or vector formal attire
+      if (outfitGarmentCanvas) {
+        const rect = computeOutfitOverlayRect(
+          width,
+          height,
+          outfitGarmentCanvas.width,
+          outfitGarmentCanvas.height,
+          collarOffset,
+          outfitScale
+        );
+        ctx.save();
+        ctx.filter = `brightness(${Math.round((brightness + 100) / 2)}%) contrast(${Math.round((contrast + 100) / 2)}%)`;
+        ctx.drawImage(outfitGarmentCanvas, rect.dx, rect.dy, rect.dw, rect.dh);
+        const overlayBottom = rect.dy + rect.dh;
+        if (overlayBottom < height + 2 && outfitGarmentCanvas.height > 16) {
+          const stripSrcY = outfitGarmentCanvas.height - 10;
+          const extraH = height + 4 - (overlayBottom - 2);
+          ctx.drawImage(
+            outfitGarmentCanvas,
+            0,
+            stripSrcY,
+            outfitGarmentCanvas.width,
+            10,
+            rect.dx,
+            overlayBottom - 2,
+            rect.dw,
+            extraH
+          );
+        }
+        ctx.restore();
+      } else if (attireId !== 'none') {
         drawAttireOverlay(ctx, width, height, attireId, (collarOffset / 100) * height);
       }
 
@@ -259,6 +430,8 @@ export default function PhotoStudioPage() {
       contrast,
       cutoutCanvas,
       frameId,
+      outfitGarmentCanvas,
+      outfitScale,
       panX,
       panY,
       saturation,
@@ -425,6 +598,7 @@ export default function PhotoStudioPage() {
     setContrast(102);
     setSaturation(104);
     setCollarOffset(0);
+    setOutfitScale(100);
   };
 
   const sheetPreviewCount = useMemo(
@@ -827,72 +1001,235 @@ export default function PhotoStudioPage() {
               </div>
             </section>
 
-            {/* 4. Frames & Formal Outfit Collar Card */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <section className="glass rounded-2xl shadow-soft p-5">
-                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-3">
-                  <Frame className="w-4 h-4 text-brand-500" />
-                  {t('photo.frameStyle')}
-                </h2>
-                <div className="grid grid-cols-1 gap-2">
-                  {FRAME_PRESETS.map((frame) => (
-                    <button
-                      key={frame.id}
-                      type="button"
-                      onClick={() => setFrameId(frame.id)}
-                      className={`text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition ${
-                        frameId === frame.id
-                          ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-500 text-brand-700 dark:text-brand-300'
-                          : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
-                      }`}
-                    >
-                      {isKm ? frame.labelKm : frame.labelEn}
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <section className="glass rounded-2xl shadow-soft p-5">
-                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-3">
-                  <Shirt className="w-4 h-4 text-brand-500" />
-                  {t('photo.attireStyle')}
-                </h2>
-                <div className="grid grid-cols-1 gap-2">
-                  {ATTIRE_PRESETS.map((attire) => (
-                    <button
-                      key={attire.id}
-                      type="button"
-                      onClick={() => setAttireId(attire.id)}
-                      className={`text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition ${
-                        attireId === attire.id
-                          ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-500 text-brand-700 dark:text-brand-300'
-                          : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
-                      }`}
-                    >
-                      {isKm ? attire.labelKm : attire.labelEn}
-                    </button>
-                  ))}
+            {/* 4. Formal Outfit Virtual Try-On + Frame Styles */}
+            <section className="glass rounded-2xl shadow-soft p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <Shirt className="w-4 h-4 text-brand-500" />
+                    {t('photo.attireStyle')}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {isKm
+                      ? 'ជ្រើសឈុតអាវផ្លូវការគំរូ ឬបញ្ចូលឈុតផ្ទាល់ខ្លួន ហើយអាចកែកម្ពស់ ឬប្តូរដោយ AI (HD)។'
+                      : 'Pick a real suit template or upload a suit photo, then align or blend with AI.'}
+                  </p>
                 </div>
 
-                {attireId !== 'none' && (
-                  <label className="block text-xs mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <div className="flex justify-between font-medium text-slate-600 dark:text-slate-300 mb-1">
-                      <span>{isKm ? 'ទីតាំងកអាវ (ឡើង / ចុះ)' : 'Collar Height'}</span>
-                      <span>{collarOffset > 0 ? `+${collarOffset}` : collarOffset}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={-14}
-                      max={14}
-                      step={1}
-                      value={collarOffset}
-                      onChange={(e) => setCollarOffset(Number(e.target.value))}
-                      className="w-full accent-brand-500"
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={outfitInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleCustomOutfitChange(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => outfitInputRef.current?.click()}
+                    className="btn-outline text-xs !py-1.5 !px-3"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    {t('photo.customOutfit')}
+                  </button>
+                </div>
+              </div>
+
+              {/* Real Photographic Formal Outfit Templates (2-6) */}
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTemplateId(null);
+                    setAttireId('none');
+                    setTryOnError(null);
+                  }}
+                  className={`flex flex-col items-center justify-center rounded-xl border p-2 text-center transition min-h-[88px] ${
+                    !selectedTemplateId && attireId === 'none'
+                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 ring-2 ring-brand-500/20'
+                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+                  }`}
+                >
+                  <Undo2 className="w-4 h-4 mb-1" />
+                  <span className="text-[11px] font-semibold leading-tight">
+                    {isKm ? 'អាវដើម' : 'Original'}
+                  </span>
+                </button>
+
+                {PHOTO_OUTFIT_TEMPLATES.map((tpl) => {
+                  const selected = selectedTemplateId === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTemplateId(tpl.id);
+                        setAttireId('none');
+                        setCollarOffset(0);
+                        setOutfitScale(100);
+                        setTryOnError(null);
+                      }}
+                      className={`group overflow-hidden rounded-xl border text-left transition ${
+                        selected
+                          ? 'border-brand-500 ring-2 ring-brand-500/25 bg-brand-50/40 dark:bg-brand-950/40'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-brand-300'
+                      }`}
+                    >
+                      <div className="aspect-[3/4] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                        <img
+                          src={tpl.imageUrl}
+                          alt={isKm ? tpl.labelKm : tpl.labelEn}
+                          className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </div>
+                      <div className="px-1.5 py-1 text-[10px] font-semibold truncate text-slate-700 dark:text-slate-200">
+                        {isKm ? tpl.labelKm : tpl.labelEn}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Optional Custom Suit Preview Chip + Vector Quick Collars */}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {customOutfitUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTemplateId('custom');
+                      setAttireId('none');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-semibold transition ${
+                      selectedTemplateId === 'custom'
+                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <img
+                      src={customOutfitUrl}
+                      alt="Custom suit"
+                      className="w-5 h-5 rounded object-cover"
                     />
-                  </label>
+                    {t('photo.customOutfit')}
+                  </button>
                 )}
-              </section>
-            </div>
+
+                {ATTIRE_PRESETS.filter((a) => a.id !== 'none').map((attire) => (
+                  <button
+                    key={attire.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedTemplateId(null);
+                      setAttireId(attire.id);
+                      setTryOnError(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-medium transition ${
+                      !selectedTemplateId && attireId === attire.id
+                        ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-500 text-brand-700 dark:text-brand-300'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
+                    }`}
+                  >
+                    {isKm ? attire.labelKm : attire.labelEn}
+                  </button>
+                ))}
+              </div>
+
+              {(selectedTemplateId !== null || attireId !== 'none') && (
+                <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="block text-xs">
+                      <div className="flex justify-between font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        <span>{isKm ? 'ទីតាំងកអាវ (ឡើង / ចុះ)' : 'Collar Height'}</span>
+                        <span>{collarOffset > 0 ? `+${collarOffset}` : collarOffset}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-22}
+                        max={18}
+                        step={1}
+                        value={collarOffset}
+                        onChange={(e) => setCollarOffset(Number(e.target.value))}
+                        className="w-full accent-brand-500"
+                      />
+                    </label>
+
+                    {selectedTemplateId !== null && (
+                      <label className="block text-xs">
+                        <div className="flex justify-between font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          <span>{isKm ? 'ទំហំឈុតអាវ' : 'Suit Scale'}</span>
+                          <span>{outfitScale}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={82}
+                          max={128}
+                          step={1}
+                          value={outfitScale}
+                          onChange={(e) => setOutfitScale(Number(e.target.value))}
+                          className="w-full accent-brand-500"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      disabled={isAiBlendingOutfit || !sourceImg}
+                      onClick={handleAiVirtualTryOn}
+                      className="btn-primary text-xs !py-2 !px-3.5 disabled:opacity-60"
+                    >
+                      <Sparkles className={`w-3.5 h-3.5 ${isAiBlendingOutfit ? 'animate-spin' : ''}`} />
+                      {isAiBlendingOutfit ? t('photo.aiTryOnRunning') : t('photo.aiTryOn')}
+                    </button>
+
+                    {preTryOnImg && (
+                      <button
+                        type="button"
+                        onClick={handleRestoreOriginal}
+                        className="btn-outline text-xs !py-2 !px-3"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                        {t('photo.restoreBg')}
+                      </button>
+                    )}
+                  </div>
+
+                  {tryOnError && (
+                    <p className="text-xs text-rose-600 dark:text-rose-400 leading-relaxed">
+                      {tryOnError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* 4B. Frame & Border */}
+            <section className="glass rounded-2xl shadow-soft p-5">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-3">
+                <Frame className="w-4 h-4 text-brand-500" />
+                {t('photo.frameStyle')}
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {FRAME_PRESETS.map((frame) => (
+                  <button
+                    key={frame.id}
+                    type="button"
+                    onClick={() => setFrameId(frame.id)}
+                    className={`text-left px-3 py-2.5 rounded-xl border text-xs font-semibold transition ${
+                      frameId === frame.id
+                        ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-500 text-brand-700 dark:text-brand-300'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
+                    }`}
+                  >
+                    {isKm ? frame.labelKm : frame.labelEn}
+                  </button>
+                ))}
+              </div>
+            </section>
 
             {/* 5. Zoom, Brightness, Contrast & Saturation */}
             <section className="glass rounded-2xl shadow-soft p-5">

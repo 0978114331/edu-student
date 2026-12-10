@@ -6,11 +6,13 @@ import {
   ArrowUp,
   Check,
   Copy,
+  Download,
   FileText,
   Heart,
   Image as ImageIcon,
   Info,
   Lock,
+  Presentation,
   RotateCcw,
   ShoppingCart,
   Sparkles,
@@ -25,23 +27,51 @@ import { supabase } from '@/lib/supabase';
 import { getToolIcon } from '@/data/catalog';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
-import { streamAssistantChat, type AiChatMessage } from '@/lib/aiClient';
+import { generateAiImage, streamAssistantChat, type AiChatMessage } from '@/lib/aiClient';
 import {
   formatFileSize,
   MAX_ATTACHMENTS,
   readFileAsAttachment,
   type ChatAttachment,
 } from '@/lib/fileAttachments';
+import {
+  exportMarkdownAsPdf,
+  exportPresentationPdf,
+  parsePresentationSlides,
+} from '@/lib/pdfExport';
 import { formatFriendlyAiError, getToolStarterPrompts } from '@/lib/toolPrompts';
 import FormattedMessage from '@/components/FormattedMessage';
 import { AttachmentPreviewList, AttachmentTriggerButton } from '@/components/AttachmentBar';
+import VoiceInputButton from '@/components/VoiceInputButton';
 import PaymentModal from '@/components/PaymentModal';
 
 interface ToolChatMessage {
   role: 'user' | 'assistant';
   content: string;
   attachments?: ChatAttachment[];
+  imageUrl?: string;
+  engine?: string;
+  model?: string;
 }
+
+const IMAGE_ASPECT_OPTIONS: Array<{
+  id: '1024x1024' | '1536x1024' | '1024x1536';
+  labelEn: string;
+  labelKm: string;
+}> = [
+  { id: '1024x1024', labelEn: '1:1 Square', labelKm: '1:1 ការ៉េ' },
+  { id: '1536x1024', labelEn: '16:9 Wide', labelKm: '16:9 ទូលាយ' },
+  { id: '1024x1536', labelEn: '3:4 Portrait', labelKm: '3:4 បញ្ឈរ' },
+];
+
+const IMAGE_STYLE_OPTIONS = [
+  { id: 'photorealistic', labelEn: 'Photorealistic', labelKm: 'រូបភាពប្រាកដនិយម', hint: 'cinematic lighting, high detail photography' },
+  { id: 'digital-art', labelEn: 'Digital Art', labelKm: 'សិល្បៈឌីជីថល', hint: 'polished modern digital illustration' },
+  { id: 'minimal-logo', labelEn: 'Minimal Logo', labelKm: 'ឡូហ្គោទំនើប', hint: 'clean flat vector brand mark on neutral background' },
+  { id: 'diagram', labelEn: 'Study Diagram', labelKm: 'ដ្យាក្រាមមេរៀន', hint: 'clear educational textbook diagram, crisp labels' },
+];
+
+const MATH_QUICK_SYMBOLS = ['²', '√(', '∫', 'π', '÷', '×', '±', '≥', '→'];
 
 export default function ToolDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -69,6 +99,9 @@ export default function ToolDetailPage() {
     attachments: ChatAttachment[];
   } | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [imageSize, setImageSize] = useState<'1024x1024' | '1536x1024' | '1024x1536'>('1024x1024');
+  const [imageStyle, setImageStyle] = useState<string>('photorealistic');
+  const [exportingPdfIdx, setExportingPdfIdx] = useState<number | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -213,44 +246,92 @@ export default function ToolDetailPage() {
     }));
 
     try {
-      await streamAssistantChat({
-        messages: apiPayload,
-        lang,
-        toolContext: {
-          slug: tool.slug,
-          name: tool.name,
-          description: tool.description,
-        },
-        signal: controller.signal,
-        onChunk: (chunk) => {
-          receivedAnyText = true;
-          setMessages((prev) => {
-            const updated = [...prev];
-            const lastIdx = updated.length - 1;
-            if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
-              updated[lastIdx] = {
-                ...updated[lastIdx],
-                content: updated[lastIdx].content + chunk,
-              };
-            }
-            return updated;
-          });
-        },
-      });
+      if (tool.slug === 'ai-image-generator' || tool.slug === 'ai-logo-generator') {
+        const chosenStyle = IMAGE_STYLE_OPTIONS.find((s) => s.id === imageStyle);
+        const generated = await generateAiImage({
+          prompt: content || 'Educational creative artwork',
+          size: imageSize,
+          styleHint:
+            tool.slug === 'ai-logo-generator' && imageStyle === 'photorealistic'
+              ? 'clean flat vector brand mark on neutral background'
+              : chosenStyle?.hint,
+          signal: controller.signal,
+        });
 
-      if (!receivedAnyText) {
-        setMessages(nextHistory);
-        setError(
-          isKm
-            ? 'មិនមានចម្លើយពី AI ទេ។ សូមព្យាយាមម្តងទៀត។'
-            : 'The AI returned an empty response. Please try again.'
-        );
-        setLastFailedTurn({ prompt: content, attachments: attached });
-      } else {
+        receivedAnyText = true;
+        setMessages((prev) => {
+          const updated = [...prev];
+          const lastIdx = updated.length - 1;
+          if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
+            updated[lastIdx] = {
+              ...updated[lastIdx],
+              content: generated.revisedPrompt || content,
+              imageUrl: generated.imageDataUrl,
+              engine: generated.engine,
+              model: generated.model,
+            };
+          }
+          return updated;
+        });
+
         await supabase
           .from('usage_logs')
           .insert({ tool_id: tool.id, user_id: session.user.id });
         setUsageToday((u) => u + 1);
+      } else {
+        await streamAssistantChat({
+          messages: apiPayload,
+          lang,
+          toolContext: {
+            slug: tool.slug,
+            name: tool.name,
+            description: tool.description,
+          },
+          signal: controller.signal,
+          onMeta: (meta) => {
+            setMessages((prev) => {
+              const updated = [...prev];
+              const lastIdx = updated.length - 1;
+              if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
+                updated[lastIdx] = {
+                  ...updated[lastIdx],
+                  engine: meta.engine,
+                  model: meta.model,
+                };
+              }
+              return updated;
+            });
+          },
+          onChunk: (chunk) => {
+            receivedAnyText = true;
+            setMessages((prev) => {
+              const updated = [...prev];
+              const lastIdx = updated.length - 1;
+              if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
+                updated[lastIdx] = {
+                  ...updated[lastIdx],
+                  content: updated[lastIdx].content + chunk,
+                };
+              }
+              return updated;
+            });
+          },
+        });
+
+        if (!receivedAnyText) {
+          setMessages(nextHistory);
+          setError(
+            isKm
+              ? 'មិនមានចម្លើយពី AI ទេ។ សូមព្យាយាមម្តងទៀត។'
+              : 'The AI returned an empty response. Please try again.'
+          );
+          setLastFailedTurn({ prompt: content, attachments: attached });
+        } else {
+          await supabase
+            .from('usage_logs')
+            .insert({ tool_id: tool.id, user_id: session.user.id });
+          setUsageToday((u) => u + 1);
+        }
       }
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') {
@@ -301,6 +382,31 @@ export default function ToolDetailPage() {
     } catch {
       // ignore clipboard errors
     }
+  }
+
+  async function handleExportPdf(idx: number, content: string, isPresentation: boolean) {
+    if (!tool || exportingPdfIdx !== null) return;
+    setExportingPdfIdx(idx);
+    try {
+      if (isPresentation) {
+        await exportPresentationPdf(tool.name, content);
+      } else {
+        await exportMarkdownAsPdf(`${tool.name} — Result`, content);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to export PDF.');
+    } finally {
+      setExportingPdfIdx(null);
+    }
+  }
+
+  function downloadGeneratedImage(imageUrl: string, idx: number) {
+    const a = document.createElement('a');
+    a.href = imageUrl;
+    a.download = `edu-ai-image-${idx + 1}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   }
 
   async function handleDrop(e: React.DragEvent) {
@@ -358,6 +464,10 @@ export default function ToolDetailPage() {
   const remaining = Math.max(0, limit - usageToday);
   const starterPrompts = getToolStarterPrompts(tool.slug, isKm);
   const limitReached = Boolean(session && !isPro && remaining === 0);
+  const isImageTool = tool.slug === 'ai-image-generator' || tool.slug === 'ai-logo-generator';
+  const isPresentationTool = tool.slug === 'ai-presentation';
+  const isMathTool = tool.slug === 'ai-math-solver';
+  const isOpenAiPrimary = isImageTool || isPresentationTool || isMathTool;
 
   return (
     <div
@@ -489,7 +599,12 @@ export default function ToolDetailPage() {
 
           {messages.map((m, i) => {
             const isEmptyStreaming =
-              running && i === messages.length - 1 && m.role === 'assistant' && !m.content;
+              running && i === messages.length - 1 && m.role === 'assistant' && !m.content && !m.imageUrl;
+            const isFinishedAssistant = m.role === 'assistant' && !(running && i === messages.length - 1);
+            const slides =
+              isFinishedAssistant && isPresentationTool && m.content
+                ? parsePresentationSlides(m.content)
+                : [];
 
             if (m.role === 'user') {
               return (
@@ -546,28 +661,126 @@ export default function ToolDetailPage() {
                     </div>
                   ) : (
                     <>
-                      <FormattedMessage content={m.content} />
-                      {!(running && i === messages.length - 1) && (
-                        <div className="flex items-center gap-2 mt-2.5">
-                          <button
-                            type="button"
-                            onClick={() => copyMessage(i, m.content)}
-                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
-                          >
-                            {copiedIdx === i ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                <span className="text-emerald-600 dark:text-emerald-400">
-                                  {isKm ? 'បានចម្លង' : 'Copied'}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" />
-                                <span>{isKm ? 'ចម្លងចម្លើយ' : 'Copy'}</span>
-                              </>
-                            )}
-                          </button>
+                      {m.imageUrl ? (
+                        <div className="space-y-3">
+                          <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 max-w-lg">
+                            <img
+                              src={m.imageUrl}
+                              alt={m.content || 'Generated visual'}
+                              className="w-full h-auto block"
+                            />
+                          </div>
+                          {m.content && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                              {m.content}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <FormattedMessage content={m.content} />
+                      )}
+
+                      {slides.length > 0 && (
+                        <div className="mt-4 space-y-3">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-brand-600 dark:text-brand-400 uppercase tracking-wider">
+                            <Presentation className="w-3.5 h-3.5" />
+                            <span>
+                              {isKm
+                                ? `មើលស្លាយបទបង្ហាញ (${slides.length} ស្លាយ)`
+                                : `Slide Deck Preview (${slides.length} slides)`}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {slides.map((s) => (
+                              <div
+                                key={s.slideNumber}
+                                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-sm space-y-2"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-bold text-brand-600 dark:text-brand-400 uppercase">
+                                    Slide {s.slideNumber}
+                                  </span>
+                                </div>
+                                <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
+                                  {s.title}
+                                </h4>
+                                {s.bullets.length > 0 && (
+                                  <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
+                                    {s.bullets.slice(0, 4).map((b, bIdx) => (
+                                      <li key={bIdx}>{b}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {isFinishedAssistant && (
+                        <div className="flex flex-wrap items-center gap-2 mt-3">
+                          {m.imageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => downloadGeneratedImage(m.imageUrl!, i)}
+                              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>{isKm ? 'ទាញយករូបភាព PNG' : 'Download PNG'}</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => copyMessage(i, m.content)}
+                              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
+                            >
+                              {copiedIdx === i ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    {isKm ? 'បានចម្លង' : 'Copied'}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" />
+                                  <span>{isKm ? 'ចម្លងចម្លើយ' : 'Copy'}</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          {!m.imageUrl && m.content.trim().length > 0 && (
+                            <button
+                              type="button"
+                              disabled={exportingPdfIdx === i}
+                              onClick={() => handleExportPdf(i, m.content, isPresentationTool)}
+                              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/50 hover:bg-brand-100 dark:hover:bg-brand-900/60 transition-colors disabled:opacity-50"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>
+                                {exportingPdfIdx === i
+                                  ? isKm
+                                    ? 'កំពុងបង្កើត PDF...'
+                                    : 'Exporting PDF...'
+                                  : isPresentationTool
+                                    ? isKm
+                                      ? 'ទាញយកស្លាយ PDF'
+                                      : 'Download Slides PDF'
+                                    : isKm
+                                      ? 'ទាញយកជា PDF'
+                                      : 'Download PDF'}
+                              </span>
+                            </button>
+                          )}
+
+                          {m.engine && (
+                            <span className="text-[11px] font-medium text-slate-400 px-2 py-0.5">
+                              {m.engine === 'openai'
+                                ? `OpenAI${m.model ? ` · ${m.model}` : ''}`
+                                : `Gemini${m.model ? ` · ${m.model}` : ''}`}
+                            </span>
+                          )}
                         </div>
                       )}
                     </>
@@ -640,6 +853,61 @@ export default function ToolDetailPage() {
             </div>
           )}
 
+          {isImageTool && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1">
+                {IMAGE_ASPECT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setImageSize(opt.id)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      imageSize === opt.id
+                        ? 'bg-brand-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {isKm ? opt.labelKm : opt.labelEn}
+                  </button>
+                ))}
+              </div>
+              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 overflow-x-auto max-w-full">
+                {IMAGE_STYLE_OPTIONS.map((style) => (
+                  <button
+                    key={style.id}
+                    type="button"
+                    onClick={() => setImageStyle(style.id)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                      imageStyle === style.id
+                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {isKm ? style.labelKm : style.labelEn}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {isMathTool && (
+            <div className="mb-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+              <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                {isKm ? 'និមិត្តសញ្ញា:' : 'Math:'}
+              </span>
+              {MATH_QUICK_SYMBOLS.map((sym) => (
+                <button
+                  key={sym}
+                  type="button"
+                  onClick={() => setInput((prev) => `${prev}${sym}`)}
+                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-brand-500/60 shrink-0"
+                >
+                  {sym}
+                </button>
+              ))}
+            </div>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -669,28 +937,48 @@ export default function ToolDetailPage() {
                 }
               }}
               placeholder={
-                isKm
-                  ? 'សួរ ឬភ្ជាប់រូបភាព/ឯកសារនៅទីនេះ...'
-                  : 'Ask anything, or drop an image / PDF...'
+                isImageTool
+                  ? isKm
+                    ? 'ពិពណ៌នារូបភាព ឬឡូហ្គោដែលអ្នកចង់បង្កើត (OpenAI Image)...'
+                    : 'Describe the image or logo you want OpenAI to generate...'
+                  : isKm
+                    ? 'សួរ និយាយជាសំឡេង ឬភ្ជាប់រូបភាព/ឯកសារនៅទីនេះ...'
+                    : 'Ask anything, use voice input, or drop an image / PDF...'
               }
               className="w-full resize-none bg-transparent px-1.5 py-1 text-sm sm:text-[15px] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none min-h-[2.25rem] max-h-40 leading-relaxed"
             />
 
             <div className="flex items-center justify-between gap-2 pt-1.5 mt-1 border-t border-slate-100 dark:border-slate-800/80">
               <div className="flex items-center gap-1.5">
-                <AttachmentTriggerButton
-                  variant="composer"
+                {!isImageTool && (
+                  <AttachmentTriggerButton
+                    variant="composer"
+                    disabled={running}
+                    count={attachments.length}
+                    onFilesAdded={(items) => {
+                      setError(null);
+                      setAttachments((prev) => [...prev, ...items]);
+                    }}
+                    onError={(msg) => setError(msg)}
+                    isKm={isKm}
+                  />
+                )}
+                <VoiceInputButton
                   disabled={running}
-                  count={attachments.length}
-                  onFilesAdded={(items) => {
-                    setError(null);
-                    setAttachments((prev) => [...prev, ...items]);
-                  }}
-                  onError={(msg) => setError(msg)}
                   isKm={isKm}
+                  onAppendTranscript={(spoken) =>
+                    setInput((prev) => (prev.trim() ? `${prev.trimEnd()} ${spoken}` : spoken))
+                  }
+                  onError={(msg) => setError(msg)}
                 />
                 <span className="text-xs text-slate-400 hidden sm:inline">
-                  {isKm ? 'Enter ផ្ញើ · Shift+Enter ចុះបន្ទាត់' : 'Enter to send · Shift+Enter for new line'}
+                  {isOpenAiPrimary
+                    ? isKm
+                      ? 'OpenAI Engine · Enter ផ្ញើ'
+                      : 'OpenAI Engine · Enter to send'
+                    : isKm
+                      ? 'Gemini Engine · Enter ផ្ញើ'
+                      : 'Gemini Engine · Enter to send'}
                 </span>
               </div>
 

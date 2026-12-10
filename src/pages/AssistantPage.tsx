@@ -23,6 +23,7 @@ import {
 import { formatFriendlyAiError } from '@/lib/toolPrompts';
 import FormattedMessage from '@/components/FormattedMessage';
 import { AttachmentPreviewList, AttachmentTriggerButton } from '@/components/AttachmentBar';
+import VoiceInputButton from '@/components/VoiceInputButton';
 
 interface UiChatMessage {
   role: 'user' | 'assistant';
@@ -478,6 +479,14 @@ export default function AssistantPage() {
                   }}
                   onError={(msg) => setError(msg)}
                   isKm={isKm}
+                />
+                <VoiceInputButton
+                  disabled={loading}
+                  isKm={isKm}
+                  onAppendTranscript={(spoken) =>
+                    setInput((prev) => (prev.trim() ? `${prev.trimEnd()} ${spoken}` : spoken))
+                  }
+                  onError={(msg) => setError(msg)}
                 />
                 <span className="text-xs text-slate-400 hidden sm:inline">
                   {isKm ? 'Enter ផ្ញើ · Shift+Enter ចុះបន្ទាត់' : 'Enter to send · Shift+Enter for new line'}

@@ -2,6 +2,9 @@ export interface SseEventPayload {
   text?: string;
   error?: string;
   done?: boolean;
+  engine?: string;
+  model?: string;
+  fallbackFrom?: string;
 }
 
 export function parseSseBuffer(buffer: string): {

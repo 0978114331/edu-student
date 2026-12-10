@@ -3,11 +3,40 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { buildChatContents, mapGeminiError } from './server/aiPrompts.ts';
+import {
+  buildChatContents,
+  getAssistantSystemInstruction,
+  getToolSystemInstruction,
+  mapGeminiError,
+} from './server/aiPrompts.ts';
+import { getEnginePreference, hasBinaryPdfAttachment } from './server/aiRouter.ts';
 import { isGeminiConfigured, runToolPrompt, streamChatReply } from './server/gemini.ts';
+import {
+  generateOpenAiImage,
+  isOpenAiConfigured,
+  OpenAiRequestError,
+  runOpenAiPrompt,
+  streamOpenAiChat,
+  virtualTryOnOpenAi,
+} from './server/openai.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const VALID_IMAGE_SIZES = new Set(['1024x1024', '1536x1024', '1024x1536']);
+
+function shouldFallbackFromOpenAi(err: unknown): boolean {
+  if (err instanceof OpenAiRequestError) {
+    return (
+      err.code === 'OPENAI_API_KEY_MISSING' ||
+      err.code === 'OPENAI_BILLING_REQUIRED' ||
+      err.code === 'OPENAI_KEY_INVALID' ||
+      err.code === 'OPENAI_RATE_LIMIT' ||
+      err.status >= 500
+    );
+  }
+  return false;
+}
 
 async function startServer() {
   const app = express();
@@ -17,7 +46,14 @@ async function startServer() {
   app.use(express.json({ limit: '16mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, aiConfigured: isGeminiConfigured() });
+    const geminiConfigured = isGeminiConfigured();
+    const openAiConfigured = isOpenAiConfigured();
+    res.json({
+      ok: true,
+      aiConfigured: geminiConfigured || openAiConfigured,
+      geminiConfigured,
+      openAiConfigured,
+    });
   });
 
   app.post('/api/ai/chat', async (req, res) => {
@@ -35,16 +71,13 @@ async function startServer() {
       return;
     }
 
-    if (!isGeminiConfigured()) {
+    const geminiReady = isGeminiConfigured();
+    const openAiReady = isOpenAiConfigured();
+    if (!geminiReady && !openAiReady) {
       const mapped = mapGeminiError(new Error('GEMINI_API_KEY_MISSING'));
       res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
       return;
     }
-
-    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders?.();
 
     const safeToolContext =
       toolContext && typeof toolContext.slug === 'string' && toolContext.slug.trim()
@@ -56,8 +89,65 @@ async function startServer() {
           }
         : undefined;
 
+    const hasPdf = hasBinaryPdfAttachment(messages);
+    const preferOpenAi = getEnginePreference(safeToolContext?.slug) === 'openai' && !hasPdf;
+    const systemInstruction = safeToolContext?.slug
+      ? getToolSystemInstruction(
+          safeToolContext.slug,
+          safeToolContext.name,
+          safeToolContext.description,
+          lang
+        )
+      : getAssistantSystemInstruction(lang);
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    const tryOpenAiFirst = (preferOpenAi && openAiReady) || (!geminiReady && openAiReady && !hasPdf);
+    let openAiYielded = false;
+
     try {
+      if (tryOpenAiFirst) {
+        try {
+          for await (const chunk of streamOpenAiChat({
+            messages,
+            systemInstruction,
+            model: 'gpt-4o',
+          })) {
+            if (!openAiYielded) {
+              res.write(`data: ${JSON.stringify({ engine: 'openai', model: 'gpt-4o' })}\n\n`);
+              openAiYielded = true;
+            }
+            res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
+          }
+          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+          res.end();
+          return;
+        } catch (openAiErr) {
+          if (openAiYielded || !geminiReady || !shouldFallbackFromOpenAi(openAiErr)) {
+            throw openAiErr;
+          }
+        }
+      }
+
+      if (!geminiReady) {
+        throw new Error('GEMINI_API_KEY_MISSING');
+      }
+
+      let geminiMetaSent = false;
       for await (const chunk of streamChatReply(messages, lang, safeToolContext)) {
+        if (!geminiMetaSent) {
+          res.write(
+            `data: ${JSON.stringify({
+              engine: 'gemini',
+              model: 'gemini-4-hydrogen',
+              ...(tryOpenAiFirst ? { fallbackFrom: 'openai' } : {}),
+            })}\n\n`
+          );
+          geminiMetaSent = true;
+        }
         res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
       }
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
@@ -85,16 +175,136 @@ async function startServer() {
       return;
     }
 
+    const safeSlug = typeof slug === 'string' ? slug : 'ai-chat';
+    const safeName = typeof name === 'string' ? name : undefined;
+    const safeDesc = typeof description === 'string' ? description : undefined;
+    const safeInput = typeof input === 'string' ? input : '';
+    const safeLang = typeof lang === 'string' ? lang : undefined;
+
+    const hasPdf = hasBinaryPdfAttachment([{ attachments }]);
+    const preferOpenAi = getEnginePreference(safeSlug) === 'openai' && !hasPdf;
+    const geminiReady = isGeminiConfigured();
+    const openAiReady = isOpenAiConfigured();
+
     try {
+      if (preferOpenAi && openAiReady) {
+        try {
+          const output = await runOpenAiPrompt({
+            input: safeInput,
+            attachments,
+            systemInstruction: getToolSystemInstruction(safeSlug, safeName, safeDesc, safeLang),
+            model: 'gpt-4o',
+          });
+          res.json({ output, engine: 'openai', model: 'gpt-4o' });
+          return;
+        } catch (openAiErr) {
+          if (!geminiReady || !shouldFallbackFromOpenAi(openAiErr)) {
+            throw openAiErr;
+          }
+        }
+      }
+
+      if (!geminiReady && openAiReady && !hasPdf) {
+        const output = await runOpenAiPrompt({
+          input: safeInput,
+          attachments,
+          systemInstruction: getToolSystemInstruction(safeSlug, safeName, safeDesc, safeLang),
+          model: 'gpt-4o',
+        });
+        res.json({ output, engine: 'openai', model: 'gpt-4o' });
+        return;
+      }
+
       const output = await runToolPrompt({
-        slug: typeof slug === 'string' ? slug : 'ai-chat',
-        name: typeof name === 'string' ? name : undefined,
-        description: typeof description === 'string' ? description : undefined,
-        input: typeof input === 'string' ? input : '',
+        slug: safeSlug,
+        name: safeName,
+        description: safeDesc,
+        input: safeInput,
         attachments,
-        lang: typeof lang === 'string' ? lang : undefined,
+        lang: safeLang,
       });
-      res.json({ output });
+      res.json({ output, engine: 'gemini', model: 'gemini-4-hydrogen' });
+    } catch (err) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
+    }
+  });
+
+  app.post('/api/ai/image', async (req, res) => {
+    if (!isOpenAiConfigured()) {
+      res.status(503).json({
+        error:
+          'OpenAI API key is not configured yet. Please add OPENAI_API_KEY in Settings > Secrets or Vercel Environment Variables.',
+        code: 'OPENAI_API_KEY_MISSING',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const mode = body.mode === 'tryon' ? 'tryon' : 'generate';
+
+    try {
+      if (mode === 'tryon') {
+        const personDataUrl = typeof body.personDataUrl === 'string' ? body.personDataUrl.trim() : '';
+        if (!personDataUrl.startsWith('data:image/')) {
+          res.status(400).json({
+            error: 'Please upload a valid portrait photo for Virtual Try-On.',
+            code: 'BAD_IMAGE',
+          });
+          return;
+        }
+        const outfitDataUrl =
+          typeof body.outfitDataUrl === 'string' && body.outfitDataUrl.trim().startsWith('data:image/')
+            ? body.outfitDataUrl.trim()
+            : undefined;
+        const outfitDescription =
+          typeof body.outfitDescription === 'string' && body.outfitDescription.trim()
+            ? body.outfitDescription.trim().slice(0, 400)
+            : 'Formal dark blazer and white collared shirt';
+        const bgHex =
+          typeof body.bgHex === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(body.bgHex.trim())
+            ? body.bgHex.trim()
+            : '#2563EB';
+        const sizeLabel =
+          typeof body.sizeLabel === 'string' && body.sizeLabel.trim()
+            ? body.sizeLabel.trim().slice(0, 40)
+            : '4x6 cm';
+
+        const result = await virtualTryOnOpenAi({
+          personDataUrl,
+          outfitDataUrl,
+          outfitDescription,
+          bgHex,
+          sizeLabel,
+        });
+        res.json({ ...result, engine: 'openai' });
+        return;
+      }
+
+      const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+      if (!prompt) {
+        res.status(400).json({
+          error: 'Please enter a prompt describing the image you want to generate.',
+          code: 'BAD_REQUEST',
+        });
+        return;
+      }
+
+      const rawSize = typeof body.size === 'string' ? body.size : '1024x1024';
+      const size = VALID_IMAGE_SIZES.has(rawSize)
+        ? (rawSize as '1024x1024' | '1536x1024' | '1024x1536')
+        : '1024x1024';
+      const styleHint =
+        typeof body.styleHint === 'string' && body.styleHint.trim()
+          ? body.styleHint.trim().slice(0, 300)
+          : undefined;
+
+      const result = await generateOpenAiImage({
+        prompt: prompt.slice(0, 4000),
+        size,
+        styleHint,
+      });
+      res.json({ ...result, engine: 'openai' });
     } catch (err) {
       const mapped = mapGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message, code: mapped.code });

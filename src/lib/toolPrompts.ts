@@ -40,6 +40,21 @@ export function getToolStarterPrompts(slug: string, isKm: boolean): string[] {
           'បង្កើតលំហាត់គណិតវិទ្យា ៥ លំហាត់ កម្រិតមធ្យម ព្រមទាំងដំណោះស្រាយ',
           'បម្លែងកំណត់ត្រាមេរៀនរបស់ខ្ញុំទៅជាសំណួរត្រៀមប្រឡង',
         ];
+      case 'ai-presentation':
+        return [
+          'បង្កើតស្លាយបទបង្ហាញ ៦ ស្លាយ អំពីសារៈសំខាន់នៃ AI ក្នុងការអប់រំ',
+          'បង្កើតស្លាយបទបង្ហាញ ៥ ស្លាយ អំពីគម្រោងអាជីវកម្មឌីជីថលសម្រាប់សិស្ស',
+          'បង្កើតស្លាយការពារនិក្ខេបបទ ៧ ស្លាយ ដែលមានលំដាប់ច្បាស់លាស់',
+          'សង្ខេបអត្ថបទដែលខ្ញុំភ្ជាប់ទៅជាស្លាយបទបង្ហាញ ៥ ស្លាយ',
+        ];
+      case 'ai-image-generator':
+      case 'ai-logo-generator':
+        return [
+          'រចនារូបភាពសិស្សកំពុងសិក្សាជាមួយបច្ចេកវិទ្យាទំនើប ពន្លឺស្អាត',
+          'បង្កើតឡូហ្គោទំនើប និងសាមញ្ញសម្រាប់ក្លឹបបច្ចេកវិទ្យានិស្សិត EDU',
+          'គូររូបភាពស្ថាបត្យកម្មខ្មែរទំនើបលាយបុរាណពេលថ្ងៃលិច កម្រិត 4K',
+          'រចនារូបភាពវិទ្យាសាស្ត្រអំពីប្រព័ន្ធព្រះអាទិត្យសម្រាប់បទបង្ហាញ',
+        ];
       default:
         return [
           'ជួយពន្យល់គំនិតសំខាន់ៗអំពីប្រធានបទនេះឱ្យមានលំដាប់ស្អាត',
@@ -90,6 +105,21 @@ export function getToolStarterPrompts(slug: string, isKm: boolean): string[] {
         'Create a quick practice test from the file I attached',
         'Generate intermediate JavaScript practice questions with explanations',
       ];
+    case 'ai-presentation':
+      return [
+        'Create a 6-slide presentation on Artificial Intelligence in Education',
+        'Build a 5-slide student startup pitch deck with speaker notes',
+        'Design a 7-slide thesis defense structure for a computer science project',
+        'Turn my attached notes into a clean 5-slide visual presentation',
+      ];
+    case 'ai-image-generator':
+    case 'ai-logo-generator':
+      return [
+        'A futuristic library filled with glowing holographic study screens, cinematic lighting',
+        'Minimalist modern geometric logo for a student tech club called EDU',
+        'Clean scientific illustration of plant photosynthesis for a classroom slide',
+        'Warm studio illustration of university students collaborating on laptops',
+      ];
     default:
       return [
         'Break down this topic into clear headings and bullet points',
@@ -129,9 +159,21 @@ export function formatFriendlyAiError(rawMessage: string, isKm: boolean): string
       : rawMessage;
   }
 
+  if (upper.includes('BILLING') || upper.includes('CREDITS')) {
+    return isKm
+      ? 'គណនី OpenAI API Key របស់អ្នកត្រូវការបន្ថែម Credits នៅលើ platform.openai.com > Billing ជាមុនសិន ទើបអាចបង្កើតរូបភាព ឬប្រើ OpenAI បាន (ឬប្រព័ន្ធនឹងប្រើ Gemini ជំនួសសម្រាប់អត្ថបទ)។'
+      : 'Your OpenAI API key needs billing credits added at platform.openai.com/settings/organization/billing before image requests can run.';
+  }
+
+  if (upper.includes('OPENAI_API_KEY') || upper.includes('OPENAI KEY')) {
+    return isKm
+      ? 'មិនទាន់បានភ្ជាប់ OPENAI_API_KEY ទេ។ សូមបញ្ចូលក្នុង Settings > Secrets (AI Studio) ឬ Environment Variables (Vercel)។'
+      : 'OPENAI_API_KEY is not configured yet. Please add it in Settings > Secrets or Vercel Environment Variables.';
+  }
+
   if (upper.includes('NOT CONFIGURED') || upper.includes('GEMINI_API_KEY')) {
     return isKm
-      ? 'មិនទាន់បានភ្ជាប់ Gemini API Key ទេ។ សូមជ្រើសរើស Key ក្នុង Settings > Secrets។'
+      ? 'មិនទាន់បានភ្ជាប់ API Key ទេ។ សូមបញ្ចូល GEMINI_API_KEY និង/ឬ OPENAI_API_KEY ក្នុង Settings > Secrets។'
       : rawMessage;
   }
 

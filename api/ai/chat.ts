@@ -1,6 +1,17 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { buildChatContents, mapGeminiError } from '../_lib/aiPrompts';
+import {
+  buildChatContents,
+  getAssistantSystemInstruction,
+  getToolSystemInstruction,
+  mapGeminiError,
+} from '../_lib/aiPrompts';
+import { getEnginePreference, hasBinaryPdfAttachment } from '../_lib/aiRouter';
 import { isGeminiConfigured, streamChatReply } from '../_lib/gemini';
+import {
+  isOpenAiConfigured,
+  OpenAiRequestError,
+  streamOpenAiChat,
+} from '../_lib/openai';
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.statusCode = status;
@@ -28,6 +39,19 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};
   return JSON.parse(raw) as Record<string, unknown>;
+}
+
+function shouldFallbackFromOpenAi(err: unknown): boolean {
+  if (err instanceof OpenAiRequestError) {
+    return (
+      err.code === 'OPENAI_API_KEY_MISSING' ||
+      err.code === 'OPENAI_BILLING_REQUIRED' ||
+      err.code === 'OPENAI_KEY_INVALID' ||
+      err.code === 'OPENAI_RATE_LIMIT' ||
+      err.status >= 500
+    );
+  }
+  return false;
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -67,12 +91,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return;
     }
 
-    if (!isGeminiConfigured()) {
-      const mapped = mapGeminiError(new Error('GEMINI_API_KEY_MISSING'));
-      sendJson(res, mapped.status, { error: mapped.message, code: mapped.code });
-      return;
-    }
-
     const safeToolContext =
       rawToolContext && typeof rawToolContext.slug === 'string' && rawToolContext.slug.trim()
         ? {
@@ -85,14 +103,74 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           }
         : undefined;
 
+    const geminiReady = isGeminiConfigured();
+    const openAiReady = isOpenAiConfigured();
+    if (!geminiReady && !openAiReady) {
+      const mapped = mapGeminiError(new Error('GEMINI_API_KEY_MISSING'));
+      sendJson(res, mapped.status, { error: mapped.message, code: mapped.code });
+      return;
+    }
+
+    const hasPdf = hasBinaryPdfAttachment(messages);
+    const preferOpenAi = getEnginePreference(safeToolContext?.slug) === 'openai' && !hasPdf;
+    const systemInstruction = safeToolContext?.slug
+      ? getToolSystemInstruction(
+          safeToolContext.slug,
+          safeToolContext.name,
+          safeToolContext.description,
+          lang
+        )
+      : getAssistantSystemInstruction(lang);
+
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
+    const tryOpenAiFirst = (preferOpenAi && openAiReady) || (!geminiReady && openAiReady && !hasPdf);
+    let openAiYielded = false;
+
     try {
+      if (tryOpenAiFirst) {
+        try {
+          for await (const chunk of streamOpenAiChat({
+            messages,
+            systemInstruction,
+            model: 'gpt-4o',
+          })) {
+            if (!openAiYielded) {
+              res.write(`data: ${JSON.stringify({ engine: 'openai', model: 'gpt-4o' })}\n\n`);
+              openAiYielded = true;
+            }
+            res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
+          }
+          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+          res.end();
+          return;
+        } catch (openAiErr) {
+          if (openAiYielded || !geminiReady || !shouldFallbackFromOpenAi(openAiErr)) {
+            throw openAiErr;
+          }
+        }
+      }
+
+      if (!geminiReady) {
+        throw new Error('GEMINI_API_KEY_MISSING');
+      }
+
+      let geminiMetaSent = false;
       for await (const chunk of streamChatReply(messages, lang, safeToolContext)) {
+        if (!geminiMetaSent) {
+          res.write(
+            `data: ${JSON.stringify({
+              engine: 'gemini',
+              model: 'gemini-4-hydrogen',
+              ...(tryOpenAiFirst ? { fallbackFrom: 'openai' } : {}),
+            })}\n\n`
+          );
+          geminiMetaSent = true;
+        }
         res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
       }
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);

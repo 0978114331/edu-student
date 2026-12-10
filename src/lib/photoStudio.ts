@@ -1,4 +1,4 @@
-export type PhotoSizeId = '4x5' | '3x4' | '2x3' | '3.5x4.5' | '1x1';
+export type PhotoSizeId = '4x6' | '4x5' | '3x4' | '2x3' | '3.5x4.5' | '1x1';
 export type FramePresetId = 'none' | 'thin-white' | 'classic-double' | 'rounded' | 'studio-card';
 export type AttirePresetId = 'none' | 'navy-suit' | 'black-blazer' | 'white-shirt';
 
@@ -31,11 +31,78 @@ export interface AttirePreset {
   labelKm: string;
 }
 
+export interface OutfitTemplate {
+  id: string;
+  labelEn: string;
+  labelKm: string;
+  imageUrl: string;
+  description: string;
+  collarTopFrac: number;
+  throatDropFrac: number;
+}
+
+export const PHOTO_OUTFIT_TEMPLATES: OutfitTemplate[] = [
+  {
+    id: 'navy-open-women',
+    labelEn: 'Navy Blazer (Women)',
+    labelKm: 'ឈុតអាវធំខៀវ (នារី)',
+    imageUrl: '/assets/aistudio/___________________2bc78e2e.jpg',
+    description: 'Navy blue formal blazer with crisp white open-collar dress shirt',
+    collarTopFrac: 0.60,
+    throatDropFrac: 0.24,
+  },
+  {
+    id: 'black-blue-women',
+    labelEn: 'Black Suit · Sky Shirt',
+    labelKm: 'ឈុតខ្មៅ កអាវផ្ទៃមេឃ',
+    imageUrl: '/assets/aistudio/___________b7974c02.jpg',
+    description: 'Black formal blazer with light blue collared dress shirt',
+    collarTopFrac: 0.53,
+    throatDropFrac: 0.22,
+  },
+  {
+    id: 'black-white-classic',
+    labelEn: 'Classic Black Blazer',
+    labelKm: 'ឈុតខ្មៅ កអាវសសុទ្ធ',
+    imageUrl: '/assets/aistudio/__________3c56b9c0.jpg',
+    description: 'Classic black formal suit blazer with crisp white collared shirt',
+    collarTopFrac: 0.49,
+    throatDropFrac: 0.22,
+  },
+  {
+    id: 'charcoal-red-tie',
+    labelEn: 'Suit + Red Tie (Men)',
+    labelKm: 'ឈុតខ្មៅ + ក្រវ៉ាត់កក្រហម',
+    imageUrl: '/assets/aistudio/_________ba985880.jpg',
+    description: 'Dark charcoal formal suit with white dress shirt and red striped necktie',
+    collarTopFrac: 0.50,
+    throatDropFrac: 0.16,
+  },
+  {
+    id: 'black-dark-tie',
+    labelEn: 'Suit + Dark Tie (Men)',
+    labelKm: 'ឈុតខ្មៅ + ក្រវ៉ាត់កខ្មៅ',
+    imageUrl: '/assets/aistudio/___________52db678f.JPG',
+    description: 'Black formal suit with white dress shirt and dark striped necktie',
+    collarTopFrac: 0.51,
+    throatDropFrac: 0.16,
+  },
+];
+
 export const PHOTO_SIZE_PRESETS: PhotoSizePreset[] = [
   {
+    id: '4x6',
+    labelEn: '4 × 6 cm (ID Standard)',
+    labelKm: '4 × 6 cm (រូបថតស្តង់ដារ 4x6)',
+    dimensionsCm: '4 × 6 cm',
+    widthPx: 945,
+    heightPx: 1417,
+    aspectRatio: 4 / 6,
+  },
+  {
     id: '4x5',
-    labelEn: '4 × 5 cm (ID Standard)',
-    labelKm: '4 × 5 cm (រូបថតស្តង់ដារ)',
+    labelEn: '4 × 5 cm (Portrait)',
+    labelKm: '4 × 5 cm (រូបថត 4×5)',
     dimensionsCm: '4 × 5 cm',
     widthPx: 945,
     heightPx: 1181,
@@ -135,6 +202,170 @@ export function computeCoverDrawRect(
   const dx = (dstW - dw) / 2 + panX * dstW;
   const dy = (dstH - dh) / 2 + panY * dstH;
   return { dx, dy, dw, dh };
+}
+
+/**
+ * Computes destination rectangle for overlaying an extracted real-suit garment torso
+ * beneath the student portrait's neck and shoulders.
+ */
+export function computeOutfitOverlayRect(
+  dstW: number,
+  dstH: number,
+  garmentW: number,
+  garmentH: number,
+  collarOffsetPct = 0,
+  scalePct = 100
+): DrawRect {
+  if (dstW <= 0 || dstH <= 0 || garmentW <= 0 || garmentH <= 0) {
+    return { dx: 0, dy: Math.round(dstH * 0.6), dw: dstW, dh: Math.round(dstH * 0.45) };
+  }
+  const scaleFactor = Math.max(0.75, Math.min(1.4, scalePct / 100));
+  const dw = dstW * 1.04 * scaleFactor;
+  const dh = (dw / garmentW) * garmentH;
+  const dx = (dstW - dw) / 2;
+  const baseTop = dstH * 0.62;
+  const dy = baseTop + (collarOffsetPct / 100) * dstH;
+  return { dx, dy, dw, dh };
+}
+
+/**
+ * Extracts the formal jacket/shirt/collar garment region from a portrait template photo,
+ * keying out surrounding studio backdrop and carving a smooth U-shaped neckline cutout.
+ */
+export function buildOutfitGarmentCanvas(
+  img: HTMLImageElement,
+  collarTopFrac = 0.52,
+  throatDropFrac = 0.2
+): HTMLCanvasElement {
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  const startY = Math.max(0, Math.min(srcH - 40, Math.round(srcH * collarTopFrac)));
+  const cropH = Math.max(40, srcH - startY);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = srcW;
+  canvas.height = cropH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.drawImage(img, 0, startY, srcW, cropH, 0, 0, srcW, cropH);
+  const imgData = ctx.getImageData(0, 0, srcW, cropH);
+  const data = imgData.data;
+
+  // Sample average studio backdrop color from top-left and top-right corners
+  const sampleAt = (sx: number, sy: number) => {
+    const idx = (Math.min(cropH - 1, Math.max(0, sy)) * srcW + Math.min(srcW - 1, Math.max(0, sx))) * 4;
+    return [data[idx], data[idx + 1], data[idx + 2]];
+  };
+  const c1 = sampleAt(4, 4);
+  const c2 = sampleAt(srcW - 5, 4);
+  const bgR = (c1[0] + c2[0]) / 2;
+  const bgG = (c1[1] + c2[1]) / 2;
+  const bgB = (c1[2] + c2[2]) / 2;
+
+  // Flood-fill outer studio backdrop (protecting center chest shirt zone from white-on-white bleed)
+  const total = srcW * cropH;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const isBgPixel = (pIdx: number): number => {
+    const off = pIdx * 4;
+    const dr = data[off] - bgR;
+    const dg = data[off + 1] - bgG;
+    const db = data[off + 2] - bgB;
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  };
+
+  const enqueue = (x: number, y: number) => {
+    if (x < 0 || x >= srcW || y < 0 || y >= cropH) return;
+    const pIdx = y * srcW + x;
+    if (visited[pIdx]) return;
+    visited[pIdx] = 1;
+    queue[tail++] = pIdx;
+  };
+
+  for (let x = 0; x < srcW; x += 2) {
+    enqueue(x, 0);
+  }
+  for (let y = 0; y < cropH; y += 2) {
+    enqueue(0, y);
+    enqueue(srcW - 1, y);
+  }
+
+  while (head < tail) {
+    const pIdx = queue[head++];
+    const dist = isBgPixel(pIdx);
+    if (dist > 68) continue;
+
+    const px = pIdx % srcW;
+    const py = Math.floor(pIdx / srcW);
+
+    // Protect center white shirt below throat opening
+    if (px > srcW * 0.35 && px < srcW * 0.65 && py > cropH * 0.16) {
+      continue;
+    }
+
+    const alphaFactor = dist <= 48 ? 0 : Math.min(1, (dist - 48) / 20);
+    data[pIdx * 4 + 3] = Math.round(data[pIdx * 4 + 3] * alphaFactor);
+
+    if (dist <= 56) {
+      if (px > 0) enqueue(px - 1, py);
+      if (px + 1 < srcW) enqueue(px + 1, py);
+      if (py > 0) enqueue(px, py - 1);
+      if (py + 1 < cropH) enqueue(px, py + 1);
+    }
+  }
+
+  // Smooth U-shaped throat cutout + skin-fringe cleanup so user's neck blends cleanly
+  const throatHalfW = srcW * 0.178;
+  const throatMaxY = cropH * throatDropFrac;
+  const cx = srcW * 0.5;
+  const maxNeckZoneY = Math.min(cropH, Math.round(Math.max(throatMaxY + 34, cropH * 0.42)));
+
+  for (let y = 0; y < maxNeckZoneY; y += 1) {
+    for (let x = 0; x < srcW; x += 1) {
+      const dxNorm = (x - cx) / throatHalfW;
+      const curveY =
+        Math.abs(dxNorm) <= 1
+          ? throatMaxY * Math.sqrt(Math.max(0, 1 - dxNorm * dxNorm))
+          : 0;
+
+      const idx = (y * srcW + x) * 4;
+      if (y < curveY - 4) {
+        data[idx + 3] = 0;
+        continue;
+      }
+
+      if (y < curveY + 12) {
+        const blend = (y - (curveY - 4)) / 16;
+        data[idx + 3] = Math.round(data[idx + 3] * Math.max(0, Math.min(1, blend)));
+      }
+
+      // Gently suppress warm neck skin tones inside center collar region above sternum
+      if (Math.abs(x - cx) < srcW * 0.22 && y < cropH * 0.40 && data[idx + 3] > 0) {
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const isWarmSkin =
+          r > 132 &&
+          g > 85 &&
+          b > 60 &&
+          r > g + 8 &&
+          g > b - 10 &&
+          r - b > 24 &&
+          r - b < 118 &&
+          r - g < 68;
+        if (isWarmSkin) {
+          data[idx + 3] = 0;
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
 }
 
 export interface PrintSheetCell {

@@ -23,6 +23,7 @@ export async function streamAssistantChat(params: {
   };
   signal?: AbortSignal;
   onChunk: (text: string) => void;
+  onMeta?: (meta: { engine?: string; model?: string; fallbackFrom?: string }) => void;
 }): Promise<void> {
   const response = await fetch('/api/ai/chat', {
     method: 'POST',
@@ -89,6 +90,9 @@ export async function streamAssistantChat(params: {
       if (evt.error) {
         throw new Error(evt.error);
       }
+      if (evt.engine || evt.model) {
+        params.onMeta?.({ engine: evt.engine, model: evt.model, fallbackFrom: evt.fallbackFrom });
+      }
       if (evt.text) {
         params.onChunk(evt.text);
       }
@@ -100,6 +104,9 @@ export async function streamAssistantChat(params: {
     for (const evt of events) {
       if (evt.error) {
         throw new Error(evt.error);
+      }
+      if (evt.engine || evt.model) {
+        params.onMeta?.({ engine: evt.engine, model: evt.model, fallbackFrom: evt.fallbackFrom });
       }
       if (evt.text) {
         params.onChunk(evt.text);
@@ -155,4 +162,100 @@ export async function runAiTool(params: {
   }
 
   return payload.output;
+}
+
+export async function generateAiImage(params: {
+  prompt: string;
+  size?: '1024x1024' | '1536x1024' | '1024x1536';
+  styleHint?: string;
+  signal?: AbortSignal;
+}): Promise<{ imageDataUrl: string; revisedPrompt?: string; model: string; engine: string }> {
+  const response = await fetch('/api/ai/image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode: 'generate',
+      prompt: params.prompt,
+      size: params.size ?? '1024x1024',
+      styleHint: params.styleHint,
+    }),
+    signal: params.signal,
+  });
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Image API endpoint is unavailable on this preview. Please refresh or check that the app server is running.');
+  }
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    imageDataUrl?: string;
+    revisedPrompt?: string;
+    model?: string;
+    engine?: string;
+    error?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error || `Request failed (${response.status})`);
+  }
+
+  if (!payload.imageDataUrl) {
+    throw new Error('OpenAI did not return an image.');
+  }
+
+  return {
+    imageDataUrl: payload.imageDataUrl,
+    revisedPrompt: payload.revisedPrompt,
+    model: payload.model ?? 'gpt-image-1',
+    engine: payload.engine ?? 'openai',
+  };
+}
+
+export async function runVirtualTryOn(params: {
+  personDataUrl: string;
+  outfitDataUrl?: string;
+  outfitDescription: string;
+  bgHex: string;
+  sizeLabel: string;
+  signal?: AbortSignal;
+}): Promise<{ imageDataUrl: string; model: string; engine: string }> {
+  const response = await fetch('/api/ai/image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode: 'tryon',
+      personDataUrl: params.personDataUrl,
+      outfitDataUrl: params.outfitDataUrl,
+      outfitDescription: params.outfitDescription,
+      bgHex: params.bgHex,
+      sizeLabel: params.sizeLabel,
+    }),
+    signal: params.signal,
+  });
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Virtual Try-On endpoint is unavailable on this preview.');
+  }
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    imageDataUrl?: string;
+    model?: string;
+    engine?: string;
+    error?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error || `Request failed (${response.status})`);
+  }
+
+  if (!payload.imageDataUrl) {
+    throw new Error('Virtual Try-On returned an empty image.');
+  }
+
+  return {
+    imageDataUrl: payload.imageDataUrl,
+    model: payload.model ?? 'gpt-image-1',
+    engine: payload.engine ?? 'openai',
+  };
 }

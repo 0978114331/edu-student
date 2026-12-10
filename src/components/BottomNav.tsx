@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Home,
   Wrench,
-  Camera,
   MessageSquare,
   Menu,
   X,
@@ -47,7 +46,7 @@ export default function BottomNav() {
   const tabs = [
     { to: '/', label: t('nav.home'), icon: Home, active: pathname === '/' },
     { to: '/tools', label: t('nav.tools'), icon: Wrench, active: pathname === '/tools' },
-    { to: '/photo-studio', label: t('nav.photoStudio'), icon: Camera, active: pathname === '/photo-studio' },
+    { to: '/resources', label: t('nav.resources'), icon: BookOpen, active: pathname === '/resources' },
     { to: '/assistant', label: t('nav.assistant'), icon: MessageSquare, active: false },
   ];
 
@@ -233,12 +232,6 @@ export default function BottomNav() {
             {/* Quick App Links */}
             <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden mb-4">
               <SheetLink
-                to="/photo-studio"
-                icon={Camera}
-                label={t('photo.title')}
-                onSelect={() => setMenuOpen(false)}
-              />
-              <SheetLink
                 to="/resources"
                 icon={BookOpen}
                 label={t('nav.resources')}
@@ -300,7 +293,7 @@ function SheetLink({
   onSelect,
 }: {
   to: string;
-  icon: typeof Camera;
+  icon: typeof BookOpen;
   label: string;
   onSelect: () => void;
 }) {

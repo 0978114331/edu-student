@@ -155,4 +155,55 @@ test('isRateLimitOrTransientError recognizes 429, quota, and 503 errors', () => 
   assert.match(mapped.message, /19s/);
 });
 
+import {
+  getEnginePreference,
+  hasBinaryPdfAttachment,
+  isImageGenerationTool,
+} from './aiRouter.ts';
+import { OpenAiRequestError } from './openai.ts';
+
+test('getEnginePreference routes Math, Presentation, and Image tools to OpenAI and others to Gemini', () => {
+  assert.equal(getEnginePreference('ai-math-solver'), 'openai');
+  assert.equal(getEnginePreference('ai-presentation'), 'openai');
+  assert.equal(getEnginePreference('ai-image-generator'), 'openai');
+  assert.equal(getEnginePreference('ai-logo-generator'), 'openai');
+  assert.equal(getEnginePreference('ai-writing'), 'gemini');
+  assert.equal(getEnginePreference('ai-programming'), 'gemini');
+  assert.equal(getEnginePreference(undefined), 'gemini');
+
+  assert.equal(isImageGenerationTool('ai-image-generator'), true);
+  assert.equal(isImageGenerationTool('ai-logo-generator'), true);
+  assert.equal(isImageGenerationTool('ai-math-solver'), false);
+});
+
+test('hasBinaryPdfAttachment detects PDF attachments only', () => {
+  assert.equal(
+    hasBinaryPdfAttachment([
+      { role: 'user', content: 'hi', attachments: [{ kind: 'image', mimeType: 'image/png', data: 'x' }] },
+    ]),
+    false
+  );
+  assert.equal(
+    hasBinaryPdfAttachment([
+      { role: 'user', content: 'hi', attachments: [{ kind: 'pdf', mimeType: 'application/pdf', data: 'x' }] },
+    ]),
+    true
+  );
+});
+
+test('mapGeminiError preserves OpenAiRequestError status and billing/missing-key codes', () => {
+  const billing = mapGeminiError(
+    new OpenAiRequestError('Need billing credits', 402, 'OPENAI_BILLING_REQUIRED')
+  );
+  assert.equal(billing.status, 402);
+  assert.equal(billing.code, 'OPENAI_BILLING_REQUIRED');
+  assert.match(billing.message, /credits/i);
+
+  const missing = mapGeminiError(
+    new OpenAiRequestError('Missing OPENAI_API_KEY', 503, 'OPENAI_API_KEY_MISSING')
+  );
+  assert.equal(missing.status, 503);
+  assert.equal(missing.code, 'OPENAI_API_KEY_MISSING');
+});
+
 

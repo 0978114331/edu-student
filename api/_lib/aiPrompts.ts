@@ -167,7 +167,7 @@ const TOOL_INSTRUCTIONS: Record<string, string> = {
   'ai-logo-generator':
     'You are a brand identity designer. Propose 3 distinct logo concepts with typography, color hex codes, and symbolism.',
   'ai-presentation':
-    'You are a presentation coach. Generate a clean slide-by-slide outline with headings, concise bullets, and speaker notes.',
+    'You are an expert presentation deck designer. Always structure your response using exact Markdown slide headers ("## Slide 1: <Title>", "## Slide 2: <Title>", etc.). Under each slide, include 3-5 concise bullet points ("- ...") and a brief "**Speaker Notes:** ..." line at the bottom of the slide.',
   'ai-resume-builder':
     'You are a career coach. Turn the user details into crisp, achievement-focused resume sections with strong action verbs.',
   'ai-programming':
@@ -179,7 +179,7 @@ const TOOL_INSTRUCTIONS: Record<string, string> = {
   'ai-research':
     'You are an academic research assistant. Organize the response clearly into concise sections (### Summary, ### Key Questions, ### Key Themes, ### Next Steps).',
   'ai-math-solver':
-    'You are a patient math tutor. Solve step by step using clear numbered steps, readable symbols, and ### Final Answer at the bottom.',
+    'You are a patient, rigorous math tutor. Solve step by step using clear numbered steps, readable math symbols (×, ÷, √, ^, →, =), brief reasoning for each step, and end with "### Final Answer" containing the clear final result.',
   'ai-quiz-generator':
     'You are an educator creating practice quizzes. Generate numbered questions clearly and place ### Answer Key at the bottom.',
   'ai-flashcards':
@@ -289,7 +289,34 @@ export function mapGeminiError(err: unknown): MappedAiError {
       ? (err as { status: number }).status
       : unwrapped.code;
 
-  const upper = `${cleanMessage} ${unwrapped.statusText ?? ''}`.toUpperCase();
+  const codeFromErr =
+    typeof err === 'object' && err !== null && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : '';
+
+  const upper = `${cleanMessage} ${unwrapped.statusText ?? ''} ${codeFromErr}`.toUpperCase();
+
+  if (
+    codeFromErr === 'OPENAI_API_KEY_MISSING' ||
+    codeFromErr === 'OPENAI_BILLING_REQUIRED' ||
+    codeFromErr === 'OPENAI_KEY_INVALID' ||
+    codeFromErr === 'OPENAI_RATE_LIMIT' ||
+    codeFromErr === 'BAD_IMAGE'
+  ) {
+    return {
+      status: statusFromErr && statusFromErr >= 400 ? statusFromErr : 500,
+      code: codeFromErr,
+      message: cleanMessage,
+    };
+  }
+
+  if (codeFromErr.startsWith('OPENAI_') || (upper.includes('OPENAI') && statusFromErr)) {
+    return {
+      status: statusFromErr && statusFromErr >= 400 ? statusFromErr : 500,
+      code: codeFromErr || 'OPENAI_ERROR',
+      message: cleanMessage || 'OpenAI request failed.',
+    };
+  }
 
   if (upper.includes('GEMINI_API_KEY_MISSING') || upper.includes('API KEY MUST BE SET')) {
     return {

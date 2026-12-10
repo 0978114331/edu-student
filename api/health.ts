@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isGeminiConfigured } from './_lib/gemini';
+import { isOpenAiConfigured } from './_lib/openai';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method === 'OPTIONS') {
@@ -16,12 +17,17 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
+  const geminiConfigured = isGeminiConfigured();
+  const openAiConfigured = isOpenAiConfigured();
+
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(
     JSON.stringify({
       ok: true,
-      aiConfigured: isGeminiConfigured(),
+      aiConfigured: geminiConfigured || openAiConfigured,
+      geminiConfigured,
+      openAiConfigured,
     })
   );
 }
