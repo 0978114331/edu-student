@@ -5,12 +5,14 @@ import { LanguageProvider } from '@/context/LanguageContext';
 import { SiteContentProvider } from '@/context/SiteContentContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import BottomNav from '@/components/BottomNav';
 import LandingPage from '@/pages/LandingPage';
 import ToolsPage from '@/pages/ToolsPage';
 import ToolDetailPage from '@/pages/ToolDetailPage';
 import ResourcesPage from '@/pages/ResourcesPage';
 import ResourceDetailPage from '@/pages/ResourceDetailPage';
 import AssistantPage from '@/pages/AssistantPage';
+import PhotoStudioPage from '@/pages/PhotoStudioPage';
 import PricingPage from '@/pages/PricingPage';
 import AuthPage from '@/pages/AuthPage';
 import DashboardPage from '@/pages/DashboardPage';
@@ -31,6 +33,7 @@ function AppShell() {
           <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/resources/:id" element={<ResourceDetailPage />} />
           <Route path="/assistant" element={<AssistantPage />} />
+          <Route path="/photo-studio" element={<PhotoStudioPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/signup" element={<AuthPage mode="signup" />} />
@@ -39,6 +42,7 @@ function AppShell() {
         </Routes>
       </main>
       {!isWorkspaceRoute && <Footer />}
+      <BottomNav />
     </div>
   );
 }

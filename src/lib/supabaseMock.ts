@@ -80,9 +80,9 @@ function createInitialDb(): MockDatabase {
   ];
 
   const testimonials: Testimonial[] = [
-    { id: 'test-1', name: 'Sopheap Ly', role: 'Computer Science Student', avatar_url: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200', text: 'EDU transformed how I study. The AI Programming Assistant helps me debug code faster than ever before.', rating: 5, created_at: baseTime },
-    { id: 'test-2', name: 'Dara Kim', role: 'High School Student', avatar_url: 'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=200', text: 'The Math Solver explains every step clearly. My grades have improved significantly this semester.', rating: 5, created_at: baseTime },
-    { id: 'test-3', name: 'Chanthou Mey', role: 'University Student', avatar_url: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=200', text: 'I love how all the AI tools and resources are in one place. The Pro plan is absolutely worth it.', rating: 5, created_at: baseTime },
+    { id: 'test-1', name: 'Kean Sinuon', role: 'IT Student', avatar_url: null, text: 'Architecting fast learning tools, student workflows, and seamless AI study assistants.', rating: 5, created_at: baseTime },
+    { id: 'test-2', name: 'Mr. Ren Seang Houy', role: 'UI/UX Design Student', avatar_url: null, text: 'Designing clean, modern web app interfaces and accessible experiences for Khmer and English learners.', rating: 5, created_at: baseTime },
+    { id: 'test-3', name: 'Mr. khouv Chvea', role: 'Computer Science Student', avatar_url: null, text: 'Building reliable core systems, AI integrations, and responsive platform architecture for EDU.', rating: 5, created_at: baseTime },
   ];
 
   const contentEntries: Array<[string, string, string, string]> = [

@@ -120,9 +120,24 @@ export interface Testimonial {
 }
 
 export const TESTIMONIALS: Testimonial[] = [
-  { name: 'Sopheap Ly', role: 'Computer Science Student', avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200', text: 'EDU transformed how I study. The AI Programming Assistant helps me debug code faster than ever before.' },
-  { name: 'Dara Kim', role: 'High School Student', avatar: 'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=200', text: 'The Math Solver explains every step clearly. My grades have improved significantly this semester.' },
-  { name: 'Chanthou Mey', role: 'University Student', avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=200', text: 'I love how all the AI tools and resources are in one place. The Pro plan is absolutely worth it.' },
+  {
+    name: 'Kean Sinuon',
+    role: 'IT Student · Full-Stack & AI',
+    avatar: '',
+    text: 'Architecting fast learning tools, student workflows, and seamless AI study assistants.',
+  },
+  {
+    name: 'Mr. Ren Seang Houy',
+    role: 'UI/UX Design Student · Product Design',
+    avatar: '',
+    text: 'Designing clean, modern web app interfaces and accessible experiences for Khmer and English learners.',
+  },
+  {
+    name: 'Mr. khouv Chvea',
+    role: 'Computer Science Student · Lead Developer',
+    avatar: '',
+    text: 'Building reliable core systems, AI integrations, and responsive platform architecture for EDU.',
+  },
 ];
 
 export interface FAQItem {
