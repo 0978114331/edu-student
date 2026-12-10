@@ -7,6 +7,7 @@ import {
   computeCoverDrawRect,
   computeOutfitOverlayRect,
   computePrintSheetGrid,
+  computeSuitMaskCutoffY,
 } from './photoStudio';
 
 test('photo size presets default to 4x6 and include 4x5, 3x4, 2x3, passport, and 1:1 dimensions', () => {
@@ -59,6 +60,16 @@ test('computeOutfitOverlayRect positions suit torso neatly in the lower collar z
   assert.ok(rect.dw > 945);
   assert.ok(rect.dy > 800 && rect.dy < 950);
   assert.ok(rect.dh > 400);
+});
+
+test('computeSuitMaskCutoffY clips outer shoulders earlier than center neck column', () => {
+  const dstW = 945;
+  const dstH = 1417;
+  const suitTopY = 900;
+  const centerY = computeSuitMaskCutoffY(dstW * 0.5, dstW, dstH, suitTopY, 100);
+  const shoulderY = computeSuitMaskCutoffY(dstW * 0.82, dstW, dstH, suitTopY, 100);
+  assert.ok(centerY > shoulderY + 120);
+  assert.ok(shoulderY <= suitTopY + dstH * 0.02);
 });
 
 test('computePrintSheetGrid packs 4x6 and 4x5 photos cleanly on a 4R 1800x1200 print sheet', () => {

@@ -46,14 +46,52 @@ export function isSpeechRecognitionSupported(): boolean {
   return getSpeechRecognitionCtor() !== null;
 }
 
+export function isMediaRecorderSupported(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== 'undefined'
+  );
+}
+
+export function shouldUseServerAudioFallback(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIos = /iPad|iPhone|iPod/.test(ua);
+  // iOS Safari frequently blocks webkitSpeechRecognition for km-KH ('service-not-allowed')
+  return !isSpeechRecognitionSupported() || isIos;
+}
+
 export function formatSpeechErrorMessage(code: string, isKm: boolean): string {
+  const inIframe =
+    typeof window !== 'undefined' &&
+    (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
   switch (code) {
     case 'not-allowed':
-    case 'service-not-allowed':
+    case 'PermissionDeniedError':
+    case 'NotAllowedError':
       return isKm
-        ? 'សូមអនុញ្ញាតឱ្យប្រើមីក្រូហ្វូននៅក្នុង Browser របស់អ្នកជាមុនសិន។'
-        : 'Please allow microphone access in your browser settings to use voice input.';
+        ? inIframe
+          ? 'Browser ឬផ្ទាំង Preview កំពុងបិទសិទ្ធិមីក្រូហ្វូន — សូមបើកវេបសាយតាម Link ផ្ទាល់ ឬចុច Allow Microphone ក្នុងការកំណត់ Browser។'
+          : 'សូមអនុញ្ញាតសិទ្ធិប្រើមីក្រូហ្វូន៖ ចុចរូបសោ ឬ aA នៅរបារខាងលើ Browser -> Microphone -> Allow។'
+        : inIframe
+          ? 'Microphone access is blocked inside this preview frame. Open the app directly in its own browser tab and allow microphone access.'
+          : 'Please allow microphone access in your browser bar (Lock or aA -> Microphone -> Allow).';
+    case 'service-not-allowed':
+    case 'language-not-supported':
+      return isKm
+        ? 'ទូរសព្ទ ឬ Browser នេះមិនទាន់បើកមុខងារបំប្លែងសំឡេងផ្ទាល់សម្រាប់ភាសានេះទេ (សូមបើក Dictation ក្នុង Settings)។'
+        : 'Speech dictation service is disabled or unsupported in this browser.';
     case 'audio-capture':
+    case 'NotFoundError':
       return isKm
         ? 'រកមិនឃើញមីក្រូហ្វូននៅលើឧបករណ៍នេះទេ។'
         : 'No microphone was detected on this device.';
@@ -77,15 +115,16 @@ export function startSpeechDictation(options: {
   isKm: boolean;
   onInterim?: (text: string) => void;
   onFinal: (text: string) => void;
-  onError?: (message: string) => void;
+  onError?: (message: string, rawCode?: string) => void;
   onEnd?: () => void;
 }): () => void {
   const Ctor = getSpeechRecognitionCtor();
   if (!Ctor) {
     options.onError?.(
       options.isKm
-        ? 'កម្មវិធី Browser នេះមិនទាន់គាំទ្រការបំប្លែងសំឡេងជាអក្សរទេ (សូមប្រើ Chrome ឬ Edge)។'
-        : 'Voice typing is not supported in this browser. Please use Chrome, Edge, or Safari.'
+        ? 'កម្មវិធី Browser នេះមិនទាន់គាំទ្រការបំប្លែងសំឡេងជាអក្សរផ្ទាល់ទេ។'
+        : 'Direct speech dictation is not supported in this browser.',
+      'unsupported'
     );
     options.onEnd?.();
     return () => {};
@@ -124,7 +163,7 @@ export function startSpeechDictation(options: {
 
   recognition.onerror = (event) => {
     if (event.error === 'aborted') return;
-    options.onError?.(formatSpeechErrorMessage(event.error, options.isKm));
+    options.onError?.(formatSpeechErrorMessage(event.error, options.isKm), event.error);
   };
 
   recognition.onend = () => {
@@ -138,7 +177,8 @@ export function startSpeechDictation(options: {
     recognition.start();
   } catch (err) {
     options.onError?.(
-      err instanceof Error ? err.message : formatSpeechErrorMessage('unknown', options.isKm)
+      err instanceof Error ? err.message : formatSpeechErrorMessage('unknown', options.isKm),
+      'start-failed'
     );
     options.onEnd?.();
   }
@@ -157,4 +197,75 @@ export function startSpeechDictation(options: {
     options.onInterim?.('');
     options.onEnd?.();
   };
+}
+
+export async function startAudioClipRecorder(options: {
+  isKm: boolean;
+  onRecorded: (audioBase64: string, mimeType: string) => void;
+  onError: (message: string) => void;
+}): Promise<() => void> {
+  if (!isMediaRecorderSupported()) {
+    options.onError(
+      options.isKm
+        ? 'Browser នេះមិនគាំទ្រការថតសំឡេងទេ (សូមប្រើ Safari ឬ Chrome ជំនាន់ថ្មី)។'
+        : 'Audio recording is not supported in this browser.'
+    );
+    return () => {};
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const preferredMime = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((m) =>
+      MediaRecorder.isTypeSupported(m)
+    );
+    const recorder = preferredMime
+      ? new MediaRecorder(stream, { mimeType: preferredMime })
+      : new MediaRecorder(stream);
+
+    const chunks: BlobPart[] = [];
+    const mimeType = recorder.mimeType || preferredMime || 'audio/webm';
+
+    recorder.ondataavailable = (evt) => {
+      if (evt.data && evt.data.size > 0) {
+        chunks.push(evt.data);
+      }
+    };
+
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(chunks, { type: mimeType });
+      if (blob.size < 400) {
+        options.onError(formatSpeechErrorMessage('no-speech', options.isKm));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = typeof reader.result === 'string' ? reader.result : '';
+        const commaIdx = res.indexOf(',');
+        const base64 = commaIdx >= 0 ? res.slice(commaIdx + 1) : res;
+        if (base64) {
+          options.onRecorded(base64, mimeType);
+        } else {
+          options.onError(formatSpeechErrorMessage('unknown', options.isKm));
+        }
+      };
+      reader.onerror = () => {
+        options.onError(formatSpeechErrorMessage('unknown', options.isKm));
+      };
+      reader.readAsDataURL(blob);
+    };
+
+    recorder.start();
+    return () => {
+      if (recorder.state !== 'inactive') {
+        recorder.stop();
+      } else {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+    };
+  } catch (err) {
+    const name = err instanceof DOMException ? err.name : 'not-allowed';
+    options.onError(formatSpeechErrorMessage(name, options.isKm));
+    return () => {};
+  }
 }

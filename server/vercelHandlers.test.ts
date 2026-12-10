@@ -5,6 +5,7 @@ import * as healthMod from '../api/health';
 import * as chatMod from '../api/ai/chat';
 import * as toolMod from '../api/ai/tool';
 import * as imageMod from '../api/ai/image';
+import * as transcribeMod from '../api/ai/transcribe';
 import * as serverPrompts from './aiPrompts.ts';
 import * as apiPrompts from '../api/_lib/aiPrompts';
 
@@ -27,6 +28,7 @@ const healthHandler = resolveHandler(healthMod);
 const chatHandler = resolveHandler(chatMod);
 const toolHandler = resolveHandler(toolMod);
 const imageHandler = resolveHandler(imageMod);
+const transcribeHandler = resolveHandler(transcribeMod);
 
 async function invokeHandler(
   handler: NodeHandler,
@@ -134,12 +136,50 @@ test('Vercel /api/ai/image handler enforces POST, missing OpenAI key check, and 
       personDataUrl: 'not-a-data-url',
     });
     assert.equal(badTryOn.status, 400);
+
+    const badRetouch = await invokeHandler(imageHandler, 'POST', {
+      mode: 'retouch',
+      personDataUrl: 'invalid',
+    });
+    assert.equal(badRetouch.status, 400);
   } finally {
     if (prevOpenAi === undefined) {
       delete process.env.OPENAI_API_KEY;
     } else {
       process.env.OPENAI_API_KEY = prevOpenAi;
     }
+  }
+});
+
+test('Vercel /api/ai/transcribe enforces POST, audio validation, and API key checks', async () => {
+  const wrong = await invokeHandler(transcribeHandler, 'GET');
+  assert.equal(wrong.status, 405);
+
+  const badAudio = await invokeHandler(transcribeHandler, 'POST', {
+    audioBase64: '',
+    mimeType: 'audio/webm',
+  });
+  assert.equal(badAudio.status, 400);
+
+  const badMime = await invokeHandler(transcribeHandler, 'POST', {
+    audioBase64: 'AAAA',
+    mimeType: 'text/plain',
+  });
+  assert.equal(badMime.status, 400);
+
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevOpenAi = process.env.OPENAI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  try {
+    const missing = await invokeHandler(transcribeHandler, 'POST', {
+      audioBase64: 'AAAA',
+      mimeType: 'audio/webm',
+    });
+    assert.equal(missing.status, 503);
+  } finally {
+    if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
+    if (prevOpenAi !== undefined) process.env.OPENAI_API_KEY = prevOpenAi;
   }
 });
 

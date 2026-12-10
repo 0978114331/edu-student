@@ -182,3 +182,38 @@ export async function runToolPrompt(params: {
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
+
+export async function transcribeAudioWithGemini(params: {
+  audioBase64: string;
+  mimeType: string;
+  lang?: string;
+}): Promise<{ text: string; model: string }> {
+  const ai = getClient();
+  const safeMime = params.mimeType.split(';')[0].trim() || 'audio/webm';
+  const hint =
+    params.lang === 'km' || params.lang === 'km-KH'
+      ? 'Transcribe the spoken audio accurately in Khmer (or English if spoken in English). Return ONLY the exact transcribed text with no explanation or quotes.'
+      : 'Transcribe the spoken audio accurately in its spoken language (English or Khmer). Return ONLY the exact transcribed text with no explanation or quotes.';
+
+  const response: GenerateContentResponse = await runWithModelFallback((model) =>
+    ai.models.generateContent({
+      model,
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType: safeMime,
+              data: params.audioBase64,
+            },
+          },
+          { text: hint },
+        ],
+      },
+    })
+  );
+
+  return {
+    text: extractResponseText(response).trim(),
+    model: 'gemini-4-hydrogen',
+  };
+}

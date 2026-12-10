@@ -10,13 +10,14 @@ import {
   mapGeminiError,
 } from './server/aiPrompts.ts';
 import { getEnginePreference, hasBinaryPdfAttachment } from './server/aiRouter.ts';
-import { isGeminiConfigured, runToolPrompt, streamChatReply } from './server/gemini.ts';
+import { isGeminiConfigured, runToolPrompt, streamChatReply, transcribeAudioWithGemini } from './server/gemini.ts';
 import {
   generateOpenAiImage,
   isOpenAiConfigured,
   OpenAiRequestError,
   runOpenAiPrompt,
   streamOpenAiChat,
+  transcribeAudioWithOpenAi,
   virtualTryOnOpenAi,
 } from './server/openai.ts';
 
@@ -241,20 +242,23 @@ async function startServer() {
     }
 
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const mode = body.mode === 'tryon' ? 'tryon' : 'generate';
+    const mode =
+      body.mode === 'tryon' ? 'tryon' : body.mode === 'retouch' ? 'retouch' : 'generate';
 
     try {
-      if (mode === 'tryon') {
+      if (mode === 'tryon' || mode === 'retouch') {
         const personDataUrl = typeof body.personDataUrl === 'string' ? body.personDataUrl.trim() : '';
         if (!personDataUrl.startsWith('data:image/')) {
           res.status(400).json({
-            error: 'Please upload a valid portrait photo for Virtual Try-On.',
+            error: 'Please upload a valid portrait photo for studio enhancement.',
             code: 'BAD_IMAGE',
           });
           return;
         }
         const outfitDataUrl =
-          typeof body.outfitDataUrl === 'string' && body.outfitDataUrl.trim().startsWith('data:image/')
+          mode === 'tryon' &&
+          typeof body.outfitDataUrl === 'string' &&
+          body.outfitDataUrl.trim().startsWith('data:image/')
             ? body.outfitDataUrl.trim()
             : undefined;
         const outfitDescription =
@@ -276,6 +280,7 @@ async function startServer() {
           outfitDescription,
           bgHex,
           sizeLabel,
+          mode,
         });
         res.json({ ...result, engine: 'openai' });
         return;
@@ -304,6 +309,46 @@ async function startServer() {
         size,
         styleHint,
       });
+      res.json({ ...result, engine: 'openai' });
+    } catch (err) {
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
+    }
+  });
+
+  app.post('/api/ai/transcribe', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+      const mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim() : 'audio/webm';
+      const lang = typeof body.lang === 'string' ? body.lang : undefined;
+
+      if (!audioBase64 || audioBase64.length > 16_000_000 || !mimeType.startsWith('audio/')) {
+        res.status(400).json({ error: 'Please record a valid voice audio clip.', code: 'BAD_AUDIO' });
+        return;
+      }
+
+      const geminiReady = isGeminiConfigured();
+      const openAiReady = isOpenAiConfigured();
+      if (!geminiReady && !openAiReady) {
+        res.status(503).json({
+          error: 'AI voice transcription requires GEMINI_API_KEY or OPENAI_API_KEY in server secrets.',
+          code: 'GEMINI_API_KEY_MISSING',
+        });
+        return;
+      }
+
+      if (geminiReady) {
+        try {
+          const result = await transcribeAudioWithGemini({ audioBase64, mimeType, lang });
+          res.json({ ...result, engine: 'gemini' });
+          return;
+        } catch (err) {
+          if (!openAiReady) throw err;
+        }
+      }
+
+      const result = await transcribeAudioWithOpenAi({ audioBase64, mimeType, lang });
       res.json({ ...result, engine: 'openai' });
     } catch (err) {
       const mapped = mapGeminiError(err);

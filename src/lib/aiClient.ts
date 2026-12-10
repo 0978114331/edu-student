@@ -217,13 +217,14 @@ export async function runVirtualTryOn(params: {
   outfitDescription: string;
   bgHex: string;
   sizeLabel: string;
+  mode?: 'tryon' | 'retouch';
   signal?: AbortSignal;
 }): Promise<{ imageDataUrl: string; model: string; engine: string }> {
   const response = await fetch('/api/ai/image', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      mode: 'tryon',
+      mode: params.mode ?? 'tryon',
       personDataUrl: params.personDataUrl,
       outfitDataUrl: params.outfitDataUrl,
       outfitDescription: params.outfitDescription,
@@ -235,7 +236,7 @@ export async function runVirtualTryOn(params: {
 
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
-    throw new Error('Virtual Try-On endpoint is unavailable on this preview.');
+    throw new Error('Studio enhancement endpoint is unavailable on this preview.');
   }
 
   const payload = (await response.json().catch(() => ({}))) as {
@@ -250,12 +251,44 @@ export async function runVirtualTryOn(params: {
   }
 
   if (!payload.imageDataUrl) {
-    throw new Error('Virtual Try-On returned an empty image.');
+    throw new Error('OpenAI studio editor returned an empty image.');
   }
 
   return {
     imageDataUrl: payload.imageDataUrl,
     model: payload.model ?? 'gpt-image-1',
     engine: payload.engine ?? 'openai',
+  };
+}
+
+export async function transcribeVoiceAudio(params: {
+  audioBase64: string;
+  mimeType: string;
+  lang?: string;
+}): Promise<{ text: string; engine: string }> {
+  const response = await fetch('/api/ai/transcribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Voice transcription endpoint is unavailable.');
+  }
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    text?: string;
+    engine?: string;
+    error?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error || `Voice transcription failed (${response.status})`);
+  }
+
+  return {
+    text: payload.text ?? '',
+    engine: payload.engine ?? 'gemini',
   };
 }

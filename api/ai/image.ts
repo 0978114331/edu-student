@@ -63,20 +63,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return;
     }
 
-    const mode = body.mode === 'tryon' ? 'tryon' : 'generate';
+    const mode =
+      body.mode === 'tryon' ? 'tryon' : body.mode === 'retouch' ? 'retouch' : 'generate';
 
-    if (mode === 'tryon') {
+    if (mode === 'tryon' || mode === 'retouch') {
       const personDataUrl = typeof body.personDataUrl === 'string' ? body.personDataUrl.trim() : '';
       if (!personDataUrl.startsWith('data:image/')) {
         sendJson(res, 400, {
-          error: 'Please upload a valid portrait photo for Virtual Try-On.',
+          error: 'Please upload a valid portrait photo for studio enhancement.',
           code: 'BAD_IMAGE',
         });
         return;
       }
 
       const outfitDataUrl =
-        typeof body.outfitDataUrl === 'string' && body.outfitDataUrl.trim().startsWith('data:image/')
+        mode === 'tryon' &&
+        typeof body.outfitDataUrl === 'string' &&
+        body.outfitDataUrl.trim().startsWith('data:image/')
           ? body.outfitDataUrl.trim()
           : undefined;
       const outfitDescription =
@@ -98,6 +101,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         outfitDescription,
         bgHex,
         sizeLabel,
+        mode,
       });
 
       sendJson(res, 200, { ...result, engine: 'openai' });

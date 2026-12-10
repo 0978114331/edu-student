@@ -35,6 +35,7 @@ import {
   drawAttireOverlay,
   drawBackgroundWithSpotlight,
   drawFrameOverlay,
+  drawPortraitMaskedForSuit,
   type AttirePresetId,
   type FramePresetId,
   type OutfitTemplate,
@@ -84,6 +85,7 @@ export default function PhotoStudioPage() {
   const [collarOffset, setCollarOffset] = useState<number>(0);
   const [outfitScale, setOutfitScale] = useState<number>(100);
   const [isAiBlendingOutfit, setIsAiBlendingOutfit] = useState(false);
+  const [isAiRetouching, setIsAiRetouching] = useState(false);
   const [tryOnError, setTryOnError] = useState<string | null>(null);
   const [preTryOnImg, setPreTryOnImg] = useState<HTMLImageElement | null>(null);
 
@@ -296,6 +298,45 @@ export default function PhotoStudioPage() {
     }
   };
 
+  const handleAiRetouchPortrait = async () => {
+    if (!sourceImg || isAiRetouching) return;
+    setIsAiRetouching(true);
+    setTryOnError(null);
+    setBgError(null);
+
+    try {
+      const personCanvas = document.createElement('canvas');
+      const maxDim = 1024;
+      const srcW = sourceImg.naturalWidth || sourceImg.width;
+      const srcH = sourceImg.naturalHeight || sourceImg.height;
+      const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+      personCanvas.width = Math.max(256, Math.round(srcW * scale));
+      personCanvas.height = Math.max(256, Math.round(srcH * scale));
+      const pCtx = personCanvas.getContext('2d');
+      if (!pCtx) throw new Error('Canvas unavailable');
+      pCtx.drawImage(sourceImg, 0, 0, personCanvas.width, personCanvas.height);
+      const personDataUrl = personCanvas.toDataURL('image/jpeg', 0.92);
+
+      const res = await runVirtualTryOn({
+        mode: 'retouch',
+        personDataUrl,
+        outfitDescription: 'Preserve neatly pressed original outfit or clean dark blazer studio look',
+        bgHex: bgColor,
+        sizeLabel: activePreset.dimensionsCm,
+      });
+
+      if (!preTryOnImg) {
+        setPreTryOnImg(sourceImg);
+      }
+      loadImageUrl(res.imageDataUrl, `${sourceName}-ai-retouch`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI photo retouch failed.';
+      setBgError(formatFriendlyAiError(msg, isKm));
+    } finally {
+      setIsAiRetouching(false);
+    }
+  };
+
   const handleRemoveBackground = async () => {
     if (!sourceImg || isRemovingBg) return;
     setIsRemovingBg(true);
@@ -341,10 +382,22 @@ export default function PhotoStudioPage() {
 
       // 2. Foreground portrait (cutout if available, otherwise original image)
       const drawable = cutoutCanvas ?? sourceImg;
+      const suitRect = outfitGarmentCanvas
+        ? computeOutfitOverlayRect(
+            width,
+            height,
+            outfitGarmentCanvas.width,
+            outfitGarmentCanvas.height,
+            collarOffset,
+            outfitScale
+          )
+        : null;
+      const vectorShoulderY = attireId !== 'none' ? height * 0.725 + (collarOffset / 100) * height : null;
+
       if (drawable) {
         const srcW = cutoutCanvas ? cutoutCanvas.width : sourceImg!.naturalWidth;
         const srcH = cutoutCanvas ? cutoutCanvas.height : sourceImg!.naturalHeight;
-        const { dx, dy, dw, dh } = computeCoverDrawRect(
+        const drawRect = computeCoverDrawRect(
           srcW,
           srcH,
           width,
@@ -353,27 +406,44 @@ export default function PhotoStudioPage() {
           panX,
           panY
         );
+        const filterCss = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
 
-        ctx.save();
-        ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
-        ctx.drawImage(drawable, dx, dy, dw, dh);
-        ctx.restore();
+        if (cutoutCanvas && suitRect) {
+          drawPortraitMaskedForSuit(
+            ctx,
+            drawable,
+            drawRect,
+            width,
+            height,
+            suitRect.dy + suitRect.dh * 0.07,
+            outfitScale,
+            filterCss
+          );
+        } else if (cutoutCanvas && vectorShoulderY !== null) {
+          drawPortraitMaskedForSuit(
+            ctx,
+            drawable,
+            drawRect,
+            width,
+            height,
+            vectorShoulderY,
+            100,
+            filterCss
+          );
+        } else {
+          ctx.save();
+          ctx.filter = filterCss;
+          ctx.drawImage(drawable, drawRect.dx, drawRect.dy, drawRect.dw, drawRect.dh);
+          ctx.restore();
+        }
       }
 
       // 3. Optional real photographic suit overlay or vector formal attire
-      if (outfitGarmentCanvas) {
-        const rect = computeOutfitOverlayRect(
-          width,
-          height,
-          outfitGarmentCanvas.width,
-          outfitGarmentCanvas.height,
-          collarOffset,
-          outfitScale
-        );
+      if (outfitGarmentCanvas && suitRect) {
         ctx.save();
         ctx.filter = `brightness(${Math.round((brightness + 100) / 2)}%) contrast(${Math.round((contrast + 100) / 2)}%)`;
-        ctx.drawImage(outfitGarmentCanvas, rect.dx, rect.dy, rect.dw, rect.dh);
-        const overlayBottom = rect.dy + rect.dh;
+        ctx.drawImage(outfitGarmentCanvas, suitRect.dx, suitRect.dy, suitRect.dw, suitRect.dh);
+        const overlayBottom = suitRect.dy + suitRect.dh;
         if (overlayBottom < height + 2 && outfitGarmentCanvas.height > 16) {
           const stripSrcY = outfitGarmentCanvas.height - 10;
           const extraH = height + 4 - (overlayBottom - 2);
@@ -383,9 +453,9 @@ export default function PhotoStudioPage() {
             stripSrcY,
             outfitGarmentCanvas.width,
             10,
-            rect.dx,
+            suitRect.dx,
             overlayBottom - 2,
-            rect.dw,
+            suitRect.dw,
             extraH
           );
         }
@@ -802,7 +872,7 @@ export default function PhotoStudioPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleRemoveBackground}
@@ -812,7 +882,16 @@ export default function PhotoStudioPage() {
                     <Sparkles className={`w-4 h-4 ${isRemovingBg ? 'animate-spin' : ''}`} />
                     {isRemovingBg ? t('photo.aiRemoving') : t('photo.aiRemoveBg')}
                   </button>
-                  {cutoutMask && (
+                  <button
+                    type="button"
+                    onClick={handleAiRetouchPortrait}
+                    disabled={!sourceImg || isAiRetouching}
+                    className="btn-outline text-xs sm:text-sm !py-2.5 shrink-0 disabled:opacity-60"
+                  >
+                    <Sparkles className={`w-4 h-4 text-brand-500 ${isAiRetouching ? 'animate-spin' : ''}`} />
+                    {isAiRetouching ? t('photo.aiRetouchRunning') : t('photo.aiRetouch')}
+                  </button>
+                  {(cutoutMask || preTryOnImg) && (
                     <button
                       type="button"
                       onClick={handleRestoreOriginal}

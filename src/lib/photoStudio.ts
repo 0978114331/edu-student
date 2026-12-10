@@ -229,6 +229,84 @@ export function computeOutfitOverlayRect(
 }
 
 /**
+ * Returns the vertical cutoff Y coordinate for keeping the portrait visible at column `x`
+ * when fitting a suit overlay, smoothly hiding old shirt shoulders while preserving the neck center.
+ */
+export function computeSuitMaskCutoffY(
+  x: number,
+  dstW: number,
+  dstH: number,
+  suitTopY: number,
+  scalePct = 100
+): number {
+  const cx = dstW * 0.5;
+  const scaleFactor = Math.max(0.75, Math.min(1.4, scalePct / 100));
+  const neckHalfW = dstW * 0.13 * Math.min(1.15, scaleFactor);
+  const dxNorm = Math.abs(x - cx) / Math.max(1, neckHalfW);
+
+  if (dxNorm >= 1) {
+    // Erase old clothing shoulders cleanly inside suit shoulder silhouette
+    return suitTopY + dstH * 0.02;
+  }
+
+  // Smooth U-shaped neck depth extending inside collar opening
+  const extraNeckDrop = dstH * 0.15 * Math.sqrt(Math.max(0, 1 - dxNorm * dxNorm));
+  return suitTopY + dstH * 0.02 + extraNeckDrop;
+}
+
+/**
+ * Draws the user's portrait masked cleanly above the suit's shoulders and collar
+ * so original t-shirts or bulky collars never poke out behind the new suit.
+ */
+export function drawPortraitMaskedForSuit(
+  targetCtx: CanvasRenderingContext2D,
+  drawable: CanvasImageSource,
+  drawRect: DrawRect,
+  dstW: number,
+  dstH: number,
+  suitTopY: number,
+  scalePct = 100,
+  filterCss = 'none'
+): void {
+  const temp = document.createElement('canvas');
+  temp.width = dstW;
+  temp.height = dstH;
+  const tCtx = temp.getContext('2d');
+  if (!tCtx) return;
+
+  tCtx.save();
+  tCtx.filter = filterCss;
+  tCtx.drawImage(drawable, drawRect.dx, drawRect.dy, drawRect.dw, drawRect.dh);
+  tCtx.restore();
+
+  // Apply smooth feathered alpha cutoff across torso/shoulder zone
+  const imgData = tCtx.getImageData(0, 0, dstW, dstH);
+  const data = imgData.data;
+  const featherPx = Math.max(14, Math.round(dstH * 0.025));
+  const minCheckY = Math.max(0, Math.floor(suitTopY - featherPx));
+
+  for (let x = 0; x < dstW; x += 1) {
+    const cutoffY = computeSuitMaskCutoffY(x, dstW, dstH, suitTopY, scalePct);
+    const fadeStart = Math.max(minCheckY, Math.floor(cutoffY - featherPx));
+    const fadeEnd = Math.min(dstH, Math.ceil(cutoffY + featherPx * 0.6));
+
+    for (let y = fadeStart; y < dstH; y += 1) {
+      const idx = (y * dstW + x) * 4 + 3;
+      if (data[idx] === 0) continue;
+      if (y >= fadeEnd) {
+        data[idx] = 0;
+      } else {
+        const ratio = 1 - (y - fadeStart) / Math.max(1, fadeEnd - fadeStart);
+        data[idx] = Math.round(data[idx] * Math.max(0, Math.min(1, ratio)));
+      }
+    }
+  }
+
+  tCtx.putImageData(imgData, 0, 0);
+  targetCtx.drawImage(temp, 0, 0);
+}
+
+/**
  * Extracts the formal jacket/shirt/collar garment region from a portrait template photo,
  * keying out surrounding studio backdrop and carving a smooth U-shaped neckline cutout.
  */
