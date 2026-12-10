@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { buildChatContents, mapGeminiError } from '../../server/aiPrompts.ts';
-import { isGeminiConfigured, streamChatReply } from '../../server/gemini.ts';
+import { buildChatContents, mapGeminiError } from '../_lib/aiPrompts';
+import { isGeminiConfigured, streamChatReply } from '../_lib/gemini';
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.statusCode = status;
@@ -10,7 +10,11 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
 
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const preParsed = (req as IncomingMessage & { body?: unknown }).body;
-  if (preParsed && typeof preParsed === 'object' && !Buffer.isBuffer(preParsed)) {
+  if (Buffer.isBuffer(preParsed)) {
+    const rawBuf = preParsed.toString('utf8').trim();
+    return rawBuf ? (JSON.parse(rawBuf) as Record<string, unknown>) : {};
+  }
+  if (preParsed && typeof preParsed === 'object') {
     return preParsed as Record<string, unknown>;
   }
   if (typeof preParsed === 'string' && preParsed.trim()) {
