@@ -17,9 +17,9 @@ import {
   Layers,
   type LucideIcon,
 } from 'lucide-react';
-import mathCover from '@/assets/images/course_math_cover_1796974064695.jpg';
-import codingCover from '@/assets/images/course_coding_cover_1796974064171.jpg';
-import heroStudentsCover from '@/assets/images/hero_edu_students_1796974064437.jpg';
+import mathCover from '@/assets/images/course_math_cover_1796999802965.jpg';
+import codingCover from '@/assets/images/course_coding_cover_1796999803385.jpg';
+import heroStudentsCover from '@/assets/images/hero_edu_students_1796999802966.jpg';
 
 export function getResourceFallbackCover(category?: string | null): string {
   const cat = (category ?? '').toLowerCase();

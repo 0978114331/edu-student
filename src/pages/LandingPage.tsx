@@ -29,8 +29,8 @@ import {
   Zap,
   Heart,
 } from 'lucide-react';
-import heroStudentsImg from '@/assets/images/hero_edu_students_1796974064437.jpg';
-import mascotAiTutorImg from '@/assets/images/mascot_ai_tutor_1796974063851.jpg';
+import heroStudentsImg from '@/assets/images/hero_edu_students_1796999802966.jpg';
+import mascotAiTutorImg from '@/assets/images/mascot_ai_tutor_1796999803142.jpg';
 import FeaturedSection from '@/components/FeaturedSection';
 import UserAvatar from '@/components/UserAvatar';
 import { TESTIMONIALS as FALLBACK_CREATORS } from '@/data/catalog';
