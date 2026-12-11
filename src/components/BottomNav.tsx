@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Home,
-  Wrench,
+  Bot,
+  BookOpen,
   MessageSquare,
-  Menu,
+  User,
   X,
   LayoutDashboard,
   Shield,
-  BookOpen,
+  Wrench,
   CreditCard,
   Languages,
   Sun,
@@ -17,12 +18,17 @@ import {
   LogIn,
   UserPlus,
   ChevronRight,
+  Camera,
+  GraduationCap,
+  FolderOpen,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useLang } from '@/context/LanguageContext';
 import UserAvatar from '@/components/UserAvatar';
+import { PWAInstallButton } from '@/components/PWAControls';
 import { getEmailDisplayName } from '@/lib/userAvatar';
+import { isAdminRole, isTeacherOrAdmin } from '@/lib/rbac';
 
 export default function BottomNav() {
   const { pathname } = useLocation();
@@ -41,21 +47,32 @@ export default function BottomNav() {
     profile?.full_name ||
     (typeof userMetadata?.full_name === 'string' ? userMetadata.full_name : null);
   const displayName = getEmailDisplayName(userEmail, fullName);
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = isAdminRole(profile?.role);
+  const isTeacher = isTeacherOrAdmin(profile?.role);
 
   const tabs = [
     { to: '/', label: t('nav.home'), icon: Home, active: pathname === '/' },
-    { to: '/tools', label: t('nav.tools'), icon: Wrench, active: pathname === '/tools' },
-    { to: '/resources', label: t('nav.resources'), icon: BookOpen, active: pathname === '/resources' },
-    { to: '/assistant', label: t('nav.assistant'), icon: MessageSquare, active: false },
+    { to: '/assistant', label: t('nav.aiTutor'), icon: Bot, active: pathname === '/assistant' },
+    {
+      to: '/courses',
+      label: t('nav.courses'),
+      icon: BookOpen,
+      active: pathname.startsWith('/courses'),
+    },
+    {
+      to: '/community',
+      label: t('nav.community'),
+      icon: MessageSquare,
+      active: pathname.startsWith('/community'),
+    },
   ];
 
   return (
     <>
-      {/* Mobile App Bottom Dock */}
+      {/* Mobile App Bottom Dock matching iPhone reference */}
       <nav
         aria-label="Bottom Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/92 dark:bg-slate-950/92 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.45)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 shadow-[0_-8px_28px_rgba(15,23,42,0.08)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
       >
         <div className="grid grid-cols-5 items-center h-16 px-1">
           {tabs.map((tab) => {
@@ -89,7 +106,7 @@ export default function BottomNav() {
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-expanded={menuOpen}
-            aria-label={session ? t('nav.profile') : t('nav.menu')}
+            aria-label={t('nav.account')}
             className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
               menuOpen
                 ? 'text-brand-600 dark:text-brand-400'
@@ -107,17 +124,17 @@ export default function BottomNav() {
               />
             ) : (
               <span className="grid place-items-center w-9 h-6 rounded-full">
-                {menuOpen ? <X className="w-[19px] h-[19px]" /> : <Menu className="w-[19px] h-[19px]" />}
+                {menuOpen ? <X className="w-[19px] h-[19px]" /> : <User className="w-[19px] h-[19px]" />}
               </span>
             )}
             <span className="text-[10px] font-semibold leading-tight truncate max-w-[68px]">
-              {session ? t('nav.profile') : t('nav.menu')}
+              {t('nav.account')}
             </span>
           </button>
         </div>
       </nav>
 
-      {/* Modern Bottom Sheet Menu & Profile Card */}
+      {/* Bottom Sheet Account & Quick Tools Drawer */}
       {menuOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
           <button
@@ -129,14 +146,14 @@ export default function BottomNav() {
 
           <div
             role="dialog"
-            aria-label={t('nav.menu')}
+            aria-label={t('nav.account')}
             className="relative bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-3xl px-5 pt-3 pb-7 shadow-2xl max-h-[85vh] overflow-y-auto"
           >
             <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-4" />
 
             <div className="flex items-center justify-between mb-4">
               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                {session ? t('nav.profile') : t('nav.menu')}
+                {session ? t('nav.profile') : t('nav.account')}
               </span>
               <button
                 type="button"
@@ -148,7 +165,6 @@ export default function BottomNav() {
               </button>
             </div>
 
-            {/* Email-synced Profile Card */}
             {session ? (
               <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 p-4 mb-4">
                 <div className="flex items-center gap-3.5">
@@ -170,7 +186,11 @@ export default function BottomNav() {
                     )}
                     <div className="text-[11px] font-medium text-brand-600 dark:text-brand-400 mt-0.5">
                       {profile?.plan === 'pro' ? 'Pro Member' : 'Free Plan'}
-                      {isAdmin ? ' · Admin' : ''}
+                      {profile?.role === 'admin'
+                        ? ' · Admin'
+                        : profile?.role === 'teacher'
+                          ? ' · Teacher'
+                          : ' · Student'}
                     </div>
                   </div>
                 </div>
@@ -192,6 +212,15 @@ export default function BottomNav() {
                     >
                       <Shield className="w-4 h-4" />
                       {t('nav.admin')}
+                    </Link>
+                  ) : isTeacher ? (
+                    <Link
+                      to="/teacher"
+                      onClick={() => setMenuOpen(false)}
+                      className="btn-outline !py-2.5 !px-3 text-xs"
+                    >
+                      <GraduationCap className="w-4 h-4" />
+                      {t('nav.teacher')}
                     </Link>
                   ) : (
                     <button
@@ -229,12 +258,29 @@ export default function BottomNav() {
               </div>
             )}
 
-            {/* Quick App Links */}
             <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden mb-4">
               <SheetLink
+                to="/tools"
+                icon={Wrench}
+                label={t('nav.tools')}
+                onSelect={() => setMenuOpen(false)}
+              />
+              <SheetLink
                 to="/resources"
-                icon={BookOpen}
+                icon={FolderOpen}
                 label={t('nav.resources')}
+                onSelect={() => setMenuOpen(false)}
+              />
+              <SheetLink
+                to="/photo-studio"
+                icon={Camera}
+                label={t('nav.photoStudio')}
+                onSelect={() => setMenuOpen(false)}
+              />
+              <SheetLink
+                to="/teacher"
+                icon={GraduationCap}
+                label={t('nav.teacher')}
                 onSelect={() => setMenuOpen(false)}
               />
               <SheetLink
@@ -243,7 +289,7 @@ export default function BottomNav() {
                 label={t('nav.pricing')}
                 onSelect={() => setMenuOpen(false)}
               />
-              {session && isAdmin && (
+              {session && (isAdmin || isTeacher) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -260,7 +306,10 @@ export default function BottomNav() {
               )}
             </div>
 
-            {/* Preferences */}
+            <div className="mb-3 flex justify-center">
+              <PWAInstallButton />
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -268,7 +317,7 @@ export default function BottomNav() {
                 className="btn-outline !py-2.5 text-xs"
               >
                 <Languages className="w-4 h-4" />
-                {lang === 'en' ? 'ភាសាខ្មែរ (Kh)' : 'English (EN)'}
+                {lang === 'en' ? 'ភាសាខ្មែរ (KH)' : 'English (EN)'}
               </button>
               <button
                 type="button"
@@ -311,3 +360,4 @@ function SheetLink({
     </Link>
   );
 }
+

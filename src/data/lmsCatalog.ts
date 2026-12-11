@@ -1,0 +1,574 @@
+import mathCover from '@/assets/images/course_math_cover_1796974064695.jpg';
+import codingCover from '@/assets/images/course_coding_cover_1796974064171.jpg';
+import heroStudentsCover from '@/assets/images/hero_edu_students_1796974064437.jpg';
+import type {
+  AssignmentItem,
+  CommunityPost,
+  CourseItem,
+  EduNotification,
+  SubjectInfo,
+} from '@/lib/lmsEngine';
+
+export const SUBJECTS: SubjectInfo[] = [
+  {
+    slug: 'math',
+    nameEn: 'Mathematics',
+    nameKm: 'គណិតវិទ្យា',
+    descEn: 'Algebra, calculus, geometry, and step-by-step problem solving',
+    descKm: 'ពិជគណិត ធរណីមាត្រ កាល់គុល និងដំណោះស្រាយតាមជំហាន',
+    accentBg: 'bg-amber-50 dark:bg-amber-950/40',
+    accentText: 'text-amber-600 dark:text-amber-400',
+  },
+  {
+    slug: 'english',
+    nameEn: 'English',
+    nameKm: 'ភាសាអង់គ្លេស',
+    descEn: 'Grammar, academic writing, speaking, and vocabulary mastery',
+    descKm: 'វេយ្យាករណ៍ សំណេរ វាក្យសព្ទ និងការសន្ទនាប្រចាំថ្ងៃ',
+    accentBg: 'bg-rose-50 dark:bg-rose-950/40',
+    accentText: 'text-rose-600 dark:text-rose-400',
+  },
+  {
+    slug: 'science',
+    nameEn: 'Science',
+    nameKm: 'វិទ្យាសាស្ត្រ',
+    descEn: 'Physics, chemistry, biology, and modern scientific inquiry',
+    descKm: 'រូបវិទ្យា គីមីវិទ្យា ជីវវិទ្យា និងការពិសោធន៍វិទ្យាសាស្ត្រ',
+    accentBg: 'bg-accent-50 dark:bg-accent-950/40',
+    accentText: 'text-accent-600 dark:text-accent-400',
+  },
+  {
+    slug: 'cs',
+    nameEn: 'Computer Science',
+    nameKm: 'វិទ្យាសាស្ត្រកុំព្យូទ័រ',
+    descEn: 'Python, web development, algorithms, and AI engineering',
+    descKm: 'សរសេរកូដ Python អភិវឌ្ឍន៍គេហទំព័រ និងបច្ចេកវិទ្យា AI',
+    accentBg: 'bg-brand-50 dark:bg-brand-950/40',
+    accentText: 'text-brand-600 dark:text-brand-400',
+  },
+  {
+    slug: 'history',
+    nameEn: 'History',
+    nameKm: 'ប្រវត្តិវិទ្យា',
+    descEn: 'Cambodian heritage, Angkor civilization, and world history',
+    descKm: 'ប្រវត្តិសាស្ត្រខ្មែរ អរិយធម៌អង្គរ និងប្រវត្តិសាស្ត្រពិភពលោក',
+    accentBg: 'bg-orange-50 dark:bg-orange-950/40',
+    accentText: 'text-orange-600 dark:text-orange-400',
+  },
+  {
+    slug: 'khmer',
+    nameEn: 'Khmer Language',
+    nameKm: 'ភាសាខ្មែរ',
+    descEn: 'Khmer literature, composition, orthography, and rhetoric',
+    descKm: 'អក្សរសាស្ត្រខ្មែរ តែងសេចក្តី អក្ខរាវិរុទ្ធ និងវប្បធម៌',
+    accentBg: 'bg-indigo-50 dark:bg-indigo-950/40',
+    accentText: 'text-indigo-600 dark:text-indigo-400',
+  },
+];
+
+export const INITIAL_COURSES: CourseItem[] = [
+  {
+    id: 'course-math-101',
+    slug: 'algebra-calculus-foundations',
+    titleEn: 'Algebra & Calculus Foundations',
+    titleKm: 'មូលដ្ឋានគ្រឹះពិជគណិត និងកាល់គុល',
+    descriptionEn:
+      'Master linear equations, quadratic functions, derivatives, and exam techniques with guided step-by-step lessons.',
+    descriptionKm:
+      'សិក្សាសមីការដឺក្រេទី១ អនុគមន៍ដឺក្រេទី២ ដេរីវេ និងតិចនិកដោះស្រាយលំហាត់ប្រឡងតាមជំហានច្បាស់លាស់។',
+    subject: 'math',
+    level: 'Beginner',
+    isPremium: false,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Mr. Khouv Chvea',
+    coverUrl: mathCover,
+    rating: 4.9,
+    enrolledCount: 1420,
+    featured: true,
+    lessons: [
+      {
+        id: 'l-math-1',
+        courseId: 'course-math-101',
+        order: 1,
+        titleEn: 'Linear Equations Step by Step',
+        titleKm: 'សមីការដឺក្រេទី១ មានមួយអញ្ញាត',
+        type: 'video',
+        durationMinutes: 14,
+        objectivesEn: [
+          'Isolate variables using inverse operations cleanly',
+          'Verify solutions by substitution',
+        ],
+        objectivesKm: [
+          'ចេះញែកអញ្ញាត x ដោយប្រើប្រមាណវិធីបញ្ច្រាសត្រឹមត្រូវ',
+          'ចេះផ្ទៀងផ្ទាត់ឫសសមីការឡើងវិញ',
+        ],
+        contentEn:
+          '### Core Method\nWhen solving `ax + b = c`, subtract `b` from both sides, then divide by `a`.\n\n### Worked Example\n1. Start with `3x + 6 = 21`\n2. Subtract 6 → `3x = 15`\n3. Divide by 3 → `x = 5`',
+        contentKm:
+          '### គោលការណ៍ដោះស្រាយ\nសម្រាប់សមីការ `ax + b = c` ត្រូវបោះតម្លៃថេរ `b` ទៅអង្គទី២ រួចចែកនឹងមេគុណ `a`។\n\n### ឧទាហរណ៍\n1. `3x + 6 = 21`\n2. `3x = 21 - 6 = 15`\n3. `x = 15 ÷ 3 = 5`',
+      },
+      {
+        id: 'l-math-2',
+        courseId: 'course-math-101',
+        order: 2,
+        titleEn: 'Quadratic Discriminant Formula',
+        titleKm: 'រូបមន្តឌែលតា (Δ) ក្នុងសមីការដឺក្រេទី២',
+        type: 'text',
+        durationMinutes: 18,
+        objectivesEn: [
+          'Compute Δ = b² - 4ac',
+          'Determine real roots accurately',
+        ],
+        objectivesKm: [
+          'គណនាតម្លៃ Δ = b² - 4ac បានត្រឹមត្រូវ',
+          'វិភាគចំនួនឫសពិតតាមសញ្ញារបស់ Δ',
+        ],
+        contentEn:
+          '### Quadratic Equations `ax² + bx + c = 0`\nCompute `Δ = b² - 4ac`:\n- If `Δ > 0`, there are 2 distinct real roots.\n- If `Δ = 0`, there is 1 repeated root `x = -b / (2a)`.\n- If `Δ < 0`, there are no real roots.',
+        contentKm:
+          '### សមីការដឺក្រេទី២ `ax² + bx + c = 0`\nគណនាឌែលតា `Δ = b² - 4ac`៖\n- បើ `Δ > 0` សមីការមានឫសពិត ២ ផ្សេងគ្នា។\n- បើ `Δ = 0` មានឫសឌុប `x = -b / (2a)`។\n- បើ `Δ < 0` គ្មានឫសពិតទេ។',
+      },
+      {
+        id: 'l-math-3',
+        courseId: 'course-math-101',
+        order: 3,
+        titleEn: 'Derivatives Cheat Sheet & PDF Notes',
+        titleKm: 'សង្ខេបរូបមន្តដេរីវេ (PDF Notes)',
+        type: 'pdf',
+        durationMinutes: 12,
+        pdfTitle: 'Derivatives_Formula_Summary.pdf',
+        objectivesEn: ['Memorize power rule and chain rule patterns'],
+        objectivesKm: ['ចងចាំរូបមន្តដេរីវេគ្រឹះ និងការអនុវត្ត'],
+        contentEn:
+          '### Essential Derivative Rules\n- `(c)\' = 0`\n- `(xⁿ)\' = n·xⁿ⁻¹`\n- `(u + v)\' = u\' + v\'`\n- `(u · v)\' = u\'v + uv\'`',
+        contentKm:
+          '### រូបមន្តដេរីវេសំខាន់ៗ\n- `(c)\' = 0`\n- `(xⁿ)\' = n·xⁿ⁻¹`\n- `(u + v)\' = u\' + v\'`\n- `(u · v)\' = u\'v + uv\'`',
+      },
+    ],
+    quiz: [
+      {
+        id: 'qm-1',
+        type: 'mcq',
+        questionEn: 'Solve for x: 4x - 8 = 12',
+        questionKm: 'រកតម្លៃ x នៃសមីការ 4x - 8 = 12',
+        optionsEn: ['3', '5', '6', '2'],
+        optionsKm: ['៣', '៥', '៦', '២'],
+        correctAnswer: '5|៥',
+        explanationEn: 'Add 8 to both sides: 4x = 20, then divide by 4 → x = 5.',
+        explanationKm: 'បូក ៨ សងខាង៖ 4x = 20 រួចចែកនឹង ៤ → x = 5។',
+      },
+      {
+        id: 'qm-2',
+        type: 'tf',
+        questionEn: 'If the discriminant Δ < 0, the quadratic equation has two distinct real roots.',
+        questionKm: 'ប្រសិនបើ Δ < 0 សមីការដឺក្រេទី២ មានឫសពិត ២ ផ្សេងគ្នា។',
+        correctAnswer: 'false',
+        explanationEn: 'False — when Δ < 0, there are no real roots; Δ > 0 gives two distinct real roots.',
+        explanationKm: 'មិនពិត — នៅពេល Δ < 0 សមីការគ្មានឫសពិតទេ។',
+      },
+      {
+        id: 'qm-3',
+        type: 'fill',
+        questionEn: 'What is the derivative of x³? (Write e.g. 3x^2)',
+        questionKm: 'តើដេរីវេនៃអនុគមន៍ x³ ស្មើនឹងប៉ុន្មាន? (ឧ. 3x^2)',
+        correctAnswer: '3x^2|3x²',
+        explanationEn: 'By the power rule (xⁿ)\' = n·xⁿ⁻¹, (x³)\' = 3x².',
+        explanationKm: 'តាមរូបមន្ត (xⁿ)\' = n·xⁿ⁻¹ នោះ (x³)\' = 3x²។',
+      },
+    ],
+  },
+  {
+    id: 'course-cs-101',
+    slug: 'python-programming-starter',
+    titleEn: 'Python & Problem Solving for Students',
+    titleKm: 'ការសរសេរកម្មវិធី Python សម្រាប់អ្នកចាប់ផ្តើម',
+    descriptionEn:
+      'Learn variables, loops, functions, and build real automation scripts from scratch with AI code walkthroughs.',
+    descriptionKm:
+      'រៀនអថេរ រង្វិលជុំ អនុគមន៍ និងការបង្កើតកម្មវិធីពិតៗជាមួយការណែនាំតាមជំហាន។',
+    subject: 'cs',
+    level: 'Beginner',
+    isPremium: false,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Kean Sinuon',
+    coverUrl: codingCover,
+    rating: 4.9,
+    enrolledCount: 1980,
+    featured: true,
+    lessons: [
+      {
+        id: 'l-cs-1',
+        courseId: 'course-cs-101',
+        order: 1,
+        titleEn: 'Variables, Data Types & Print',
+        titleKm: 'អថេរ ប្រភេទទិន្នន័យ និងការបង្ហាញលទ្ធផល',
+        type: 'video',
+        durationMinutes: 15,
+        objectivesEn: ['Store strings, integers, floats, and booleans'],
+        objectivesKm: ['ប្រើប្រាស់ String, Int, Float និង Boolean បានត្រឹមត្រូវ'],
+        contentEn:
+          '### Python Variables\n```python\nstudent_name = "Sopheap"\nscore = 95\nprint(f"{student_name} scored {score}%")\n```',
+        contentKm:
+          '### ការប្រកាសអថេរក្នុង Python\n```python\nstudent_name = "សុភាព"\nscore = 95\nprint(f"{student_name} ទទួលបានពិន្ទុ {score}%")\n```',
+      },
+      {
+        id: 'l-cs-2',
+        courseId: 'course-cs-101',
+        order: 2,
+        titleEn: 'Functions & Loops Practice',
+        titleKm: 'អនុគមន៍ និងរង្វិលជុំ (Loops)',
+        type: 'text',
+        durationMinutes: 20,
+        objectivesEn: ['Write reusable functions with def and return'],
+        objectivesKm: ['សរសេរអនុគមន៍ដោយប្រើ def និង return'],
+        contentEn:
+          '### Defining Functions\n```python\ndef average(scores):\n    return sum(scores) / len(scores)\n```',
+        contentKm:
+          '### ការបង្កើតអនុគមន៍\n```python\ndef average(scores):\n    return sum(scores) / len(scores)\n```',
+      },
+    ],
+    quiz: [
+      {
+        id: 'qcs-1',
+        type: 'fill',
+        questionEn: 'Which keyword starts a function definition in Python?',
+        questionKm: 'តើពាក្យគន្លឹះអ្វីសម្រាប់បង្កើតអនុគមន៍ក្នុង Python?',
+        correctAnswer: 'def',
+        explanationEn: 'Python uses `def` followed by the function name and parentheses.',
+        explanationKm: 'Python ប្រើពាក្យគន្លឹះ `def` ដើម្បីប្រកាសអនុគមន៍។',
+      },
+      {
+        id: 'qcs-2',
+        type: 'tf',
+        questionEn: 'In Python, list indexing starts at 0.',
+        questionKm: 'ក្នុងភាសា Python លំដាប់ទីតាំង (Index) នៃ List ចាប់ផ្តើមពី 0។',
+        correctAnswer: 'true',
+        explanationEn: 'True — Python lists are zero-indexed.',
+        explanationKm: 'ពិត — Index ដំបូងគេក្នុង List គឺ 0។',
+      },
+    ],
+  },
+  {
+    id: 'course-en-101',
+    slug: 'academic-english-grammar',
+    titleEn: 'Academic English Grammar & Writing',
+    titleKm: 'វេយ្យាករណ៍ និងសំណេរភាសាអង់គ្លេសសិក្សា',
+    descriptionEn:
+      'Build confident sentence structure, verb tenses, essay paragraphs, and speaking fluency for scholarships.',
+    descriptionKm:
+      'ពង្រឹងទម្រង់ប្រយោគ កាលកិរិយាសព្ទ ការសរសេរកថាខណ្ឌ និងជំនាញសន្ទនាសម្រាប់អាហារូបករណ៍។',
+    subject: 'english',
+    level: 'Beginner',
+    isPremium: false,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Mr. Ren Seang Houy',
+    coverUrl: heroStudentsCover,
+    rating: 4.8,
+    enrolledCount: 1150,
+    featured: true,
+    lessons: [
+      {
+        id: 'l-en-1',
+        courseId: 'course-en-101',
+        order: 1,
+        titleEn: 'Present Perfect vs Past Simple',
+        titleKm: 'ភាពខុសគ្នារវាង Present Perfect និង Past Simple',
+        type: 'text',
+        durationMinutes: 15,
+        objectivesEn: ['Choose the right tense for finished vs ongoing experiences'],
+        objectivesKm: ['ប្រើប្រាស់កាលទាំងពីរឱ្យត្រូវតាមបរិបទពេលវេលា'],
+        contentEn:
+          '### Key Difference\n- **Past Simple** (`visited yesterday`): specific finished past time.\n- **Present Perfect** (`have visited three times`): life experience up to now.',
+        contentKm:
+          '### ចំណុចសំខាន់\n- **Past Simple** ប្រើជាមួយពេលវេលាច្បាស់លាស់ក្នុងអតីតកាល (ឧ. yesterday)។\n- **Present Perfect** (`have/has + V3`) ប្រើសម្រាប់បទពិសោធន៍មកដល់បច្ចុប្បន្ន។',
+      },
+      {
+        id: 'l-en-2',
+        courseId: 'course-en-101',
+        order: 2,
+        titleEn: 'Topic Sentences & Essay Outline (PDF)',
+        titleKm: 'របៀបសរសេរ Essay ឱ្យមានរបៀប (PDF)',
+        type: 'pdf',
+        durationMinutes: 14,
+        pdfTitle: 'Academic_Essay_Structure_Guide.pdf',
+        objectivesEn: ['Write a crisp thesis statement and supporting body paragraphs'],
+        objectivesKm: ['សរសេរប្រយោគប្រធានបទ និងសេចក្តីពន្យល់ឱ្យច្បាស់'],
+        contentEn:
+          '### Paragraph Formula (PEEL)\n1. **Point**: Clear topic sentence\n2. **Evidence**: Fact or example\n3. **Explanation**: Why it matters\n4. **Link**: Smooth transition',
+        contentKm:
+          '### រចនាសម្ព័ន្ធ PEEL\n1. **Point**: ចំណុចសំខាន់\n2. **Evidence**: ភស្តុតាង ឬឧទាហរណ៍\n3. **Explanation**: ការពន្យល់\n4. **Link**: តភ្ជាប់ទៅកថាខណ្ឌបន្ទាប់',
+      },
+    ],
+    quiz: [
+      {
+        id: 'qen-1',
+        type: 'mcq',
+        questionEn: 'Choose the correct sentence:',
+        questionKm: 'ជ្រើសរើសប្រយោគត្រឹមត្រូវ៖',
+        optionsEn: [
+          'She has lived in Phnom Penh since 2020.',
+          'She have lived in Phnom Penh since 2020.',
+          'She living in Phnom Penh since 2020.',
+        ],
+        optionsKm: [
+          'She has lived in Phnom Penh since 2020.',
+          'She have lived in Phnom Penh since 2020.',
+          'She living in Phnom Penh since 2020.',
+        ],
+        correctAnswer: 'She has lived in Phnom Penh since 2020.',
+        explanationEn: 'Third-person singular subject "She" pairs with "has lived".',
+        explanationKm: 'ប្រធានឯកវចនៈ She ត្រូវប្រើជាមួយ has + V3។',
+      },
+    ],
+  },
+  {
+    id: 'course-sci-101',
+    slug: 'physics-biology-essentials',
+    titleEn: 'Modern Science: Physics & Cell Biology',
+    titleKm: 'វិទ្យាសាស្ត្រទំនើប៖ រូបវិទ្យា និងជីវវិទ្យា',
+    descriptionEn:
+      'Explore Newton laws of motion, energy conservation, cellular respiration, and photosynthesis visually.',
+    descriptionKm:
+      'ស្វែងយល់ពីច្បាប់ចលនាញូតុន ថាមពល រស្មីសំយោគ និងរចនាសម្ព័ន្ធកោសិកា។',
+    subject: 'science',
+    level: 'Intermediate',
+    isPremium: false,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Ms. Chan Sreynich',
+    coverUrl: mathCover,
+    rating: 4.7,
+    enrolledCount: 890,
+    featured: true,
+    lessons: [
+      {
+        id: 'l-sci-1',
+        courseId: 'course-sci-101',
+        order: 1,
+        titleEn: 'Newton Second Law: F = m × a',
+        titleKm: 'ច្បាប់ទី២ ញូតុន (F = m × a)',
+        type: 'video',
+        durationMinutes: 16,
+        objectivesEn: ['Calculate net force, mass, and acceleration'],
+        objectivesKm: ['គណនាកម្លាំង ម៉ាស និងសំទុះក្នុងចលនា'],
+        contentEn:
+          '### Force & Acceleration\n`F = m × a`\nIf mass `m = 4 kg` and acceleration `a = 3 m/s²`, then force `F = 12 N`.',
+        contentKm:
+          '### កម្លាំង និងសំទុះ\nតាមរូបមន្ត `F = m × a` ៖ ប្រសិនបើ `m = 4 kg` និង `a = 3 m/s²` នោះ `F = 12 N`។',
+      },
+    ],
+    quiz: [
+      {
+        id: 'qsci-1',
+        type: 'fill',
+        questionEn: 'A 5 kg object accelerates at 2 m/s². What is the force in Newtons? (number only)',
+        questionKm: 'អង្គធាតុម៉ាស 5 kg មានសំទុះ 2 m/s²។ តើកម្លាំងស្មើប៉ុន្មាន N? (ដាក់តែលេខ)',
+        correctAnswer: '10',
+        explanationEn: 'F = m × a = 5 × 2 = 10 N.',
+        explanationKm: 'F = 5 × 2 = 10 N។',
+      },
+    ],
+  },
+  {
+    id: 'course-his-201',
+    slug: 'angkor-cambodian-history-pro',
+    titleEn: 'Angkor Empire & Modern History (Pro)',
+    titleKm: 'អរិយធម៌អង្គរ និងប្រវត្តិសាស្ត្រទំនើប (Pro)',
+    descriptionEn:
+      'Deep analytical study of Angkor architectural engineering, hydrology, and primary historical documents.',
+    descriptionKm:
+      'សិក្សាស៊ីជម្រៅពីវិស្វកម្មប្រាសាទអង្គរ ប្រព័ន្ធធារាសាស្ត្រ និងឯកសារប្រវត្តិសាស្ត្រ។',
+    subject: 'history',
+    level: 'Advanced',
+    isPremium: true,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Prof. Sok Vanna',
+    coverUrl: heroStudentsCover,
+    rating: 4.9,
+    enrolledCount: 540,
+    lessons: [
+      {
+        id: 'l-his-1',
+        courseId: 'course-his-201',
+        order: 1,
+        titleEn: 'Hydraulic City Engineering at Angkor',
+        titleKm: 'វិស្វកម្មធារាសាស្ត្រសម័យអង្គរ',
+        type: 'pdf',
+        durationMinutes: 22,
+        pdfTitle: 'Angkor_Hydrology_Study_Notes.pdf',
+        objectivesEn: ['Analyze Baray water management and agricultural productivity'],
+        objectivesKm: ['វិភាគតួនាទីបារាយណ៍ក្នុងវិស័យកសិកម្មសម័យអង្គរ'],
+        contentEn:
+          '### Hydraulic Engineering\nAngkor rulers constructed vast Baray reservoirs to regulate monsoon floods and irrigate dry-season rice fields.',
+        contentKm:
+          '### ប្រព័ន្ធធារាសាស្ត្របុរាណ\nបារាយណ៍ធំៗនៅសម័យអង្គរជួយរក្សាទឹករដូវវស្សា និងផ្គត់ផ្គង់ដំណាំស្រូវរដូវប្រាំង។',
+      },
+    ],
+    quiz: [
+      {
+        id: 'qhis-1',
+        type: 'tf',
+        questionEn: 'Baray reservoirs helped Angkor manage seasonal water for agriculture.',
+        questionKm: 'បារាយណ៍ជួយគ្រប់គ្រងទឹកសម្រាប់កសិកម្មក្នុងសម័យអង្គរ។',
+        correctAnswer: 'true',
+        explanationEn: 'True — the Barays were vital to Angkor hydraulic farming.',
+        explanationKm: 'ពិត — បារាយណ៍ជាស្នូលនៃប្រព័ន្ធធារាសាស្ត្រសម័យអង្គរ។',
+      },
+    ],
+  },
+  {
+    id: 'course-kh-101',
+    slug: 'khmer-literature-composition',
+    titleEn: 'Khmer Composition & Rhetoric Mastery',
+    titleKm: 'ជំនាញតែងសេចក្តី និងអក្សរសាស្ត្រខ្មែរ',
+    descriptionEn:
+      'Practice essay outlining, literary analysis, accurate spelling, and persuasive Khmer writing for BacII.',
+    descriptionKm:
+      'ហ្វឹកហាត់គម្រោងតែងសេចក្តី ការវិភាគអត្ថបទ អក្ខរាវិរុទ្ធ និងសំណេរត្រៀមប្រឡងបាក់ឌុប។',
+    subject: 'khmer',
+    level: 'Intermediate',
+    isPremium: false,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Ms. Bophameas Kem',
+    coverUrl: codingCover,
+    rating: 4.8,
+    enrolledCount: 920,
+    lessons: [
+      {
+        id: 'l-kh-1',
+        courseId: 'course-kh-101',
+        order: 1,
+        titleEn: 'Three-Part Essay Blueprint',
+        titleKm: 'គម្រោងតែងសេចក្តី ៣ ផ្នែកស្តង់ដារ',
+        type: 'text',
+        durationMinutes: 16,
+        objectivesEn: ['Structure Introduction, Body Arguments, and Conclusion cleanly'],
+        objectivesKm: ['រៀបចំសេចក្តីផ្តើម តួសេចក្តី និងសេចក្តីបញ្ចប់ឱ្យស៊ីចង្វាក់'],
+        contentEn:
+          '### Standard Outline\n1. **Introduction (សេចក្តីផ្តើម)**: General context → Topic thesis\n2. **Body (តួសេចក្តី)**: Explanation, literary proof, evaluation\n3. **Conclusion (សេចក្តីបញ្ចប់)**: Summary + Personal reflection',
+        contentKm:
+          '### គម្រោងតែងសេចក្តី\n១. **សេចក្តីផ្តើម**： លំនាំបញ្ហា → ចំណូលបញ្ហា → ចំណោទបញ្ហា\n២. **តួសេចក្តី**： បកស្រាយតាមប្រធានបទ ភ្ជាប់អំណះអំណាង\n៣. **សេចក្តីបញ្ចប់**： សង្ខេបគំនិត និងមតិផ្ទាល់ខ្លួន',
+      },
+    ],
+    quiz: [
+      {
+        id: 'qkh-1',
+        type: 'tf',
+        questionEn: 'A strong Khmer essay starts with context before stating the main question.',
+        questionKm: 'សេចក្តីផ្តើមល្អត្រូវមានលំនាំបញ្ហា មុននឹងចូលដល់ចំណោទបញ្ហា។',
+        correctAnswer: 'true',
+        explanationEn: 'Yes, introducing broad context prepares the reader for the thesis.',
+        explanationKm: 'ពិត — លំនាំបញ្ហាជួយនាំអ្នកអានចូលទៅកាន់ប្រធានបទដោយរលូន។',
+      },
+    ],
+  },
+];
+
+export const INITIAL_ASSIGNMENTS: AssignmentItem[] = [
+  {
+    id: 'assign-1',
+    courseId: 'course-math-101',
+    teacherId: 'user-teacher-1',
+    titleEn: 'Week 1 Linear & Quadratic Practice',
+    titleKm: 'កិច្ចការសប្តាហ៍ទី១៖ សមីការដឺក្រេទី១ និងទី២',
+    promptEn: 'Solve 2x² - 8x + 6 = 0 using the discriminant method and show every step.',
+    promptKm: 'ចូរដោះស្រាយសមីការ 2x² - 8x + 6 = 0 តាមរយៈឌែលតា និងបង្ហាញគ្រប់ជំហាន។',
+    dueDate: '2026-12-20',
+  },
+  {
+    id: 'assign-2',
+    courseId: 'course-cs-101',
+    teacherId: 'user-teacher-1',
+    titleEn: 'Python Grade Calculator Script',
+    titleKm: 'កិច្ចការ Python៖ កម្មវិធីគណនាពិន្ទុមធ្យម',
+    promptEn: 'Write a short Python function that takes 3 subject scores and returns the letter grade.',
+    promptKm: 'សរសេរអនុគមន៍ Python ដែលទទួលពិន្ទុ ៣ មុខវិជ្ជា រួចបង្ហាញនិទ្ទេស។',
+    dueDate: '2026-12-24',
+  },
+];
+
+export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
+  {
+    id: 'post-1',
+    authorId: 'user-student-1',
+    authorName: 'Sopheap Ly',
+    authorRole: 'user',
+    type: 'question',
+    subject: 'math',
+    title: 'How to remember Quadratic Discriminant cases quickly?',
+    content:
+      'តើមានវិធីចងចាំសញ្ញារបស់ Δ (Δ > 0, Δ = 0, Δ < 0) ឱ្យងាយស្រួល និងមិនច្រឡំពេលប្រឡងដែរឬទេ?',
+    likes: ['user-teacher-1'],
+    savedBy: [],
+    comments: [
+      {
+        id: 'c-1',
+        authorId: 'user-teacher-1',
+        authorName: 'Mr. Khouv Chvea',
+        authorRole: 'teacher',
+        content:
+          'គិតងាយៗ៖ Δ > 0 (បូក = មាន ២ ឫស), Δ = 0 (ស្មើសូន្យ = មាន ១ ឫសឌុប), Δ < 0 (ដក = គ្មានឫសពិត)។ អាចសាកល្បងសួរ AI Math Solver ឱ្យគូរឧទាហរណ៍បន្ថែមបាន!',
+        createdAt: '2026-12-10T06:30:00.000Z',
+      },
+    ],
+    reportsCount: 0,
+    status: 'active',
+    createdAt: '2026-12-10T05:15:00.000Z',
+  },
+  {
+    id: 'post-2',
+    authorId: 'user-teacher-1',
+    authorName: 'Kean Sinuon',
+    authorRole: 'teacher',
+    type: 'knowledge',
+    subject: 'cs',
+    title: '5 Python Habits Every First-Year Student Should Practice',
+    content:
+      '1) Name variables clearly, 2) Break big problems into small functions, 3) Test edge cases, 4) Read error tracebacks carefully, 5) Use EDU AI Programming Assistant to understand WHY code fails.',
+    likes: ['user-student-1', 'user-admin-1'],
+    savedBy: ['user-student-1'],
+    comments: [],
+    reportsCount: 0,
+    status: 'active',
+    createdAt: '2026-12-09T14:20:00.000Z',
+  },
+  {
+    id: 'post-3',
+    authorId: 'user-student-2',
+    authorName: 'Monyneath Chan',
+    authorRole: 'user',
+    type: 'resource',
+    subject: 'english',
+    title: 'Free IELTS & Scholarship Essay Linking Phrases',
+    content:
+      'ចែករំលែកពាក្យតភ្ជាប់ប្រយោគភាសាអង់គ្លេសល្អៗ៖ Furthermore, In contrast, Consequently, From an educational perspective — ប្រើក្នុង AI Grammar Checker ដើម្បីត្រួតពិនិត្យលំហូរប្រយោគ។',
+    likes: [],
+    savedBy: [],
+    comments: [],
+    reportsCount: 0,
+    status: 'active',
+    createdAt: '2026-12-08T10:10:00.000Z',
+  },
+];
+
+export const INITIAL_NOTIFICATIONS: EduNotification[] = [
+  {
+    id: 'notif-1',
+    titleEn: 'Welcome to the enhanced EDU platform',
+    titleKm: 'ស្វាគមន៍មកកាន់វេទិកា EDU ថ្មី',
+    bodyEn: 'Explore structured courses, interactive quizzes, Teacher Portal, and AI Study Tutor.',
+    bodyKm: 'សាកល្បងមេរៀនតាមមុខវិជ្ជា តេស្តសមត្ថភាព សហគមន៍ និង AI Tutor ថ្មី។',
+    to: '/courses',
+    read: false,
+    createdAt: '2026-12-10T08:00:00.000Z',
+  },
+  {
+    id: 'notif-2',
+    titleEn: 'Weekly Math Assignment Ready',
+    titleKm: 'មានកិច្ចការគណិតវិទ្យាប្រចាំសប្តាហ៍ថ្មី',
+    bodyEn: 'Complete Algebra & Calculus Practice to unlock your course badge.',
+    bodyKm: 'ដោះស្រាយលំហាត់ពិជគណិត ដើម្បីទទួលបានសញ្ញាសម្គាល់សិក្សា។',
+    to: '/courses/course-math-101',
+    read: false,
+    createdAt: '2026-12-09T16:00:00.000Z',
+  },
+];

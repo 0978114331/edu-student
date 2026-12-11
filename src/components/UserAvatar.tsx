@@ -37,11 +37,12 @@ export default function UserAvatar({
   useEffect(() => {
     let active = true;
     setFailedIdx(0);
-    if (!email) {
+    const lowerEmail = email?.trim().toLowerCase() ?? '';
+    if (!lowerEmail || lowerEmail.endsWith('@edu.app') || lowerEmail.endsWith('@example.com')) {
       setEmailHash('');
       return;
     }
-    sha256Hex(email).then((hash) => {
+    sha256Hex(lowerEmail).then((hash) => {
       if (active) setEmailHash(hash);
     });
     return () => {

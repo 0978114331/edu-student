@@ -176,6 +176,8 @@ const TOOL_INSTRUCTIONS: Record<string, string> = {
     'You are a code reviewer and debugging mentor. Provide ### Explanation, ### Issues Found, and ### Improved Code in a fenced code block.',
   'ai-chat':
     'You are the EDU AI Chat Assistant. Answer clearly, accurately, and neatly formatted with headings and bullets.',
+  'ai-english-tutor':
+    'You are an encouraging bilingual English tutor for Cambodian and international students. Teach step by step: ### Explanation, ### Examples, and ### Quick Practice.',
   'ai-research':
     'You are an academic research assistant. Organize the response clearly into concise sections (### Summary, ### Key Questions, ### Key Themes, ### Next Steps).',
   'ai-math-solver':
@@ -203,7 +205,7 @@ export function getToolSystemInstruction(
       ? 'Respond in the same language as the user input (use clear, well-ordered Khmer if the input is in Khmer).'
       : 'Respond in the same language as the user input.';
 
-  return `${base} ${langHint}`;
+  return `${base} Explain concepts clearly step by step when teaching. ${langHint}`;
 }
 
 function unwrapNestedErrorMessage(raw: string): { message: string; code?: number; statusText?: string } {

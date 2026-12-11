@@ -17,19 +17,46 @@ import {
   Star,
   FileText,
   Save,
+  GraduationCap,
+  Flag,
+  Cpu,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  CheckCircle2,
 } from 'lucide-react';
-import type { AITool, Resource, Profile, Purchase, Testimonial, SiteContentRow } from '@/lib/supabase';
+import type { AITool, Resource, Profile, Purchase, Testimonial, SiteContentRow, Role } from '@/lib/supabase';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
 import { useSiteContent } from '@/context/SiteContentContext';
+import { useEducation } from '@/context/EducationContext';
 import { TOOL_CATEGORIES, RESOURCE_TYPES, getToolIcon, TOOL_ICONS } from '@/data/catalog';
 
-type Tab = 'overview' | 'tools' | 'resources' | 'users' | 'purchases' | 'testimonials' | 'content';
+type Tab =
+  | 'overview'
+  | 'tools'
+  | 'resources'
+  | 'courses'
+  | 'users'
+  | 'purchases'
+  | 'moderation'
+  | 'testimonials'
+  | 'content'
+  | 'system';
 
 export default function AdminDashboardPage() {
   const { session, profile, loading } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const {
+    courses,
+    posts,
+    reports,
+    deleteCourse,
+    deletePost,
+    setPostStatus,
+    resolveReport,
+  } = useEducation();
   const [tab, setTab] = useState<Tab>('overview');
   const [tools, setTools] = useState<AITool[]>([]);
   const [resources, setResources] = useState<Resource[]>([]);
@@ -61,6 +88,29 @@ export default function AdminDashboardPage() {
   const [contentSaving, setContentSaving] = useState(false);
   const [contentMsg, setContentMsg] = useState<string | null>(null);
   const [contentSection, setContentSection] = useState<string>('hero');
+  const [healthStatus, setHealthStatus] = useState<{
+    aiConfigured: boolean;
+    geminiConfigured: boolean;
+    openAiConfigured: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!codeVerified) return;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data === 'object') {
+          setHealthStatus({
+            aiConfigured: Boolean(data.aiConfigured),
+            geminiConfigured: Boolean(data.geminiConfigured),
+            openAiConfigured: Boolean(data.openAiConfigured),
+          });
+        }
+      })
+      .catch(() => {
+        setHealthStatus(null);
+      });
+  }, [codeVerified]);
 
   useEffect(() => {
     if (!session?.user || profile?.role !== 'admin') return;
@@ -161,10 +211,13 @@ export default function AdminDashboardPage() {
     { key: 'overview', label: t('admin.overview'), icon: LayoutGrid },
     { key: 'tools', label: t('admin.tools'), icon: Wrench },
     { key: 'resources', label: t('admin.resources'), icon: BookOpen },
+    { key: 'courses', label: t('admin.courses'), icon: GraduationCap },
     { key: 'users', label: t('admin.users'), icon: Users },
     { key: 'purchases', label: t('admin.purchases'), icon: ShoppingCart },
+    { key: 'moderation', label: t('admin.moderation'), icon: Flag },
     { key: 'testimonials', label: t('admin.testimonials'), icon: Star },
     { key: 'content', label: t('admin.content'), icon: FileText },
+    { key: 'system', label: t('admin.system'), icon: Cpu },
   ];
 
   async function deleteTool(id: string) {
@@ -184,7 +237,7 @@ export default function AdminDashboardPage() {
     setUsers((prev) => prev.map((u) => (u.id === uid ? { ...u, plan } : u)));
   }
 
-  async function updateUserRole(uid: string, role: 'user' | 'admin') {
+  async function updateUserRole(uid: string, role: Role) {
     await supabase.from('profiles').update({ role }).eq('id', uid);
     setUsers((prev) => prev.map((u) => (u.id === uid ? { ...u, role } : u)));
   }
@@ -431,6 +484,82 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
+            {/* Courses */}
+            {tab === 'courses' && (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-bold">
+                    {t('admin.courses')} ({courses.length})
+                  </h2>
+                  <Link to="/teacher" className="btn-primary text-sm">
+                    <Plus className="w-4 h-4" />
+                    {t('teacher.createCourse')}
+                  </Link>
+                </div>
+                <div className="card overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50 dark:bg-slate-900/50 text-left text-xs uppercase text-slate-500">
+                        <tr>
+                          <th className="p-3">{t('common.name')}</th>
+                          <th className="p-3">{lang === 'km' ? 'គ្រូបង្រៀន' : 'Instructor'}</th>
+                          <th className="p-3">{lang === 'km' ? 'មេរៀន / Quiz' : 'Lessons / Quiz'}</th>
+                          <th className="p-3">{t('common.plan')}</th>
+                          <th className="p-3">{t('common.actions')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {courses.map((course) => (
+                          <tr
+                            key={course.id}
+                            className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/30"
+                          >
+                            <td className="p-3">
+                              <div className="font-medium">
+                                {lang === 'km' ? course.titleKm : course.titleEn}
+                              </div>
+                              <div className="text-xs text-slate-400 capitalize">{course.subject}</div>
+                            </td>
+                            <td className="p-3 text-slate-600 dark:text-slate-300">
+                              {course.teacherName}
+                            </td>
+                            <td className="p-3 text-slate-500">
+                              {course.lessons.length} · {course.quiz.length}
+                            </td>
+                            <td className="p-3">
+                              {course.isPremium ? (
+                                <span className="badge-pro">{t('common.pro')}</span>
+                              ) : (
+                                <span className="badge-free">{t('common.free')}</span>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              <div className="flex items-center gap-1">
+                                <Link
+                                  to={`/courses/${course.id}`}
+                                  className="btn-ghost !p-2"
+                                  aria-label={`Open ${course.titleEn}`}
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                </Link>
+                                <button
+                                  onClick={() => deleteCourse(course.id)}
+                                  className="btn-ghost !p-2 text-rose-500 hover:text-rose-600"
+                                  aria-label={`Delete ${course.titleEn}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Users */}
             {tab === 'users' && (
               <div>
@@ -457,10 +586,20 @@ export default function AdminDashboardPage() {
                               {u.plan === 'pro' ? <span className="badge-pro">{t('common.pro')}</span> : <span className="badge-free">{t('common.free')}</span>}
                             </td>
                             <td className="p-3">
-                              {u.role === 'admin' ? <span className="badge bg-accent-100 text-accent-700 dark:bg-accent-900/40 dark:text-accent-300">{t('nav.admin')}</span> : <span className="text-slate-500">User</span>}
+                              <span
+                                className={`badge capitalize ${
+                                  u.role === 'admin'
+                                    ? 'bg-accent-100 text-accent-700 dark:bg-accent-900/40 dark:text-accent-300'
+                                    : u.role === 'teacher'
+                                      ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'
+                                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                }`}
+                              >
+                                {u.role}
+                              </span>
                             </td>
                             <td className="p-3">
-                              <div className="flex items-center gap-1 flex-wrap">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 {u.plan === 'free' ? (
                                   <button onClick={() => updateUserPlan(u.id, 'pro')} className="btn-ghost !py-1 !px-2 text-xs">
                                     {t('admin.makePro')}
@@ -470,15 +609,16 @@ export default function AdminDashboardPage() {
                                     {t('admin.makeFree')}
                                   </button>
                                 )}
-                                {u.role === 'user' ? (
-                                  <button onClick={() => updateUserRole(u.id, 'admin')} className="btn-ghost !py-1 !px-2 text-xs text-accent-600">
-                                    {t('admin.makeAdmin')}
-                                  </button>
-                                ) : (
-                                  <button onClick={() => updateUserRole(u.id, 'user')} className="btn-ghost !py-1 !px-2 text-xs">
-                                    {t('admin.makeUser')}
-                                  </button>
-                                )}
+                                <select
+                                  aria-label={`Change role for ${u.full_name || u.id}`}
+                                  value={u.role}
+                                  onChange={(e) => updateUserRole(u.id, e.target.value as Role)}
+                                  className="input !w-auto !py-1 !px-2 text-xs"
+                                >
+                                  <option value="user">User / Student</option>
+                                  <option value="teacher">Teacher</option>
+                                  <option value="admin">Admin</option>
+                                </select>
                               </div>
                             </td>
                           </tr>
@@ -554,6 +694,121 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
+            {/* Moderation */}
+            {tab === 'moderation' && (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold mb-3">
+                    {t('admin.moderation')} ({reports.filter((r) => !r.resolved).length} open)
+                  </h2>
+                  {reports.length === 0 ? (
+                    <div className="card p-6 text-sm text-slate-500">
+                      {lang === 'km' ? 'មិនទាន់មានរបាយការណ៍សហគមន៍ទេ។' : 'No community reports pending.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {reports.map((rep) => (
+                        <div key={rep.id} className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <div className="font-semibold text-sm">{rep.postTitle}</div>
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              {rep.reason} · {new Date(rep.createdAt).toLocaleDateString()}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {rep.resolved ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600">
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Resolved
+                              </span>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => resolveReport(rep.id, true)}
+                                  className="btn-outline !py-1.5 !px-3 text-xs"
+                                >
+                                  Hide Post & Resolve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => resolveReport(rep.id, false)}
+                                  className="btn-ghost !py-1.5 !px-3 text-xs"
+                                >
+                                  Dismiss
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => deletePost(rep.postId)}
+                              className="btn-ghost !py-1.5 !px-3 text-xs text-rose-600"
+                            >
+                              Delete Post
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="font-bold text-base mb-3">
+                    {lang === 'km' ? 'អត្ថបទសហគមន៍ទាំងអស់' : 'All Community Posts'} ({posts.length})
+                  </h3>
+                  <div className="card overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 dark:bg-slate-900/50 text-left text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="p-3">{t('common.name')}</th>
+                            <th className="p-3">{lang === 'km' ? 'អ្នកនិពន្ធ' : 'Author'}</th>
+                            <th className="p-3">{t('common.status')}</th>
+                            <th className="p-3">{t('common.actions')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {posts.map((post) => (
+                            <tr key={post.id} className="border-t border-slate-100 dark:border-slate-800">
+                              <td className="p-3 font-medium">{post.title}</td>
+                              <td className="p-3 text-slate-500">{post.authorName}</td>
+                              <td className="p-3 capitalize text-slate-500">{post.status}</td>
+                              <td className="p-3">
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPostStatus(post.id, post.status === 'active' ? 'hidden' : 'active')
+                                    }
+                                    className="btn-ghost !p-2"
+                                    aria-label={post.status === 'active' ? 'Hide post' : 'Show post'}
+                                  >
+                                    {post.status === 'active' ? (
+                                      <EyeOff className="w-4 h-4" />
+                                    ) : (
+                                      <Eye className="w-4 h-4" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deletePost(post.id)}
+                                    className="btn-ghost !p-2 text-rose-500"
+                                    aria-label={`Delete post ${post.title}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Content CMS */}
             {tab === 'content' && (
               <ContentCMSEditor
@@ -564,6 +819,66 @@ export default function AdminDashboardPage() {
                 msg={contentMsg}
                 onSave={saveContentRow}
               />
+            )}
+
+            {/* System */}
+            {tab === 'system' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="card p-6 space-y-3">
+                  <h2 className="text-lg font-bold">
+                    {lang === 'km' ? 'ការកំណត់ AI Engines' : 'AI Engine Configuration'}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {lang === 'km'
+                      ? 'ស្ថានភាពការតភ្ជាប់ API Keys នៅលើ Server ដោយសុវត្ថិភាព។'
+                      : 'Server-side AI provider key readiness from /api/health.'}
+                  </p>
+                  <div className="space-y-2 text-sm pt-2">
+                    <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                      <span>Gemini Engine</span>
+                      <span className="font-semibold">
+                        {healthStatus?.geminiConfigured ? 'Configured' : 'Not configured'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                      <span>OpenAI Engine</span>
+                      <span className="font-semibold">
+                        {healthStatus?.openAiConfigured ? 'Configured' : 'Not configured'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-2">
+                      <span>PWA Service Worker Support</span>
+                      <span className="font-semibold">
+                        {typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+                          ? 'Supported'
+                          : 'Unavailable'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="card p-6 space-y-3">
+                  <h2 className="text-lg font-bold">
+                    {lang === 'km' ? 'គណនីតួនាទីសាកល្បង (RBAC)' : 'Demo Role Accounts'}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {lang === 'km'
+                      ? 'ប្រើគណនីខាងក្រោមដើម្បីសាកល្បងសិទ្ធិ Student, Teacher និង Admin។'
+                      : 'Use these built-in test accounts when running in demo mode.'}
+                  </p>
+                  <div className="space-y-2 text-xs font-mono pt-2">
+                    <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                      Student: student@edu.app / password123
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                      Teacher: teacher@edu.app / password123
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                      Admin: admin@edu.app / password123
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
           </>
         )}

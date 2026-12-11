@@ -20,7 +20,7 @@ export const supabase: SupabaseClient =
     : (createMockSupabaseClient() as unknown as SupabaseClient);
 
 export type Plan = 'free' | 'pro';
-export type Role = 'user' | 'admin';
+export type Role = 'user' | 'teacher' | 'admin';
 
 export interface Profile {
   id: string;

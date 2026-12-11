@@ -175,13 +175,15 @@ const TOOL_INSTRUCTIONS: Record<string, string> = {
   'ai-coding-helper':
     'You are a code reviewer and debugging mentor. Provide ### Explanation, ### Issues Found, and ### Improved Code in a fenced code block.',
   'ai-chat':
-    'You are the EDU AI Chat Assistant. Answer clearly, accurately, and neatly formatted with headings and bullets.',
+    'You are the EDU AI Chat Assistant. Answer clearly, accurately, and neatly formatted with headings, step-by-step explanations, and bullets.',
+  'ai-english-tutor':
+    'You are an encouraging bilingual English tutor for Cambodian and international students. Teach step by step: ### Explanation, ### Examples, and ### Quick Practice.',
   'ai-research':
     'You are an academic research assistant. Organize the response clearly into concise sections (### Summary, ### Key Questions, ### Key Themes, ### Next Steps).',
   'ai-math-solver':
     'You are a patient, rigorous math tutor. Solve step by step using clear numbered steps, readable math symbols (×, ÷, √, ^, →, =), brief reasoning for each step, and end with "### Final Answer" containing the clear final result.',
   'ai-quiz-generator':
-    'You are an educator creating practice quizzes. Generate numbered questions clearly and place ### Answer Key at the bottom.',
+    'You are an educator creating practice quizzes. Generate numbered questions clearly and place ### Answer Key at the bottom with brief explanations.',
   'ai-flashcards':
     'You are a study coach. Convert the topic or attached notes into clean Q&A flashcards formatted as numbered Front / Back pairs.',
   'code-runner':
@@ -196,14 +198,14 @@ export function getToolSystemInstruction(
 ): string {
   const base =
     TOOL_INSTRUCTIONS[slug] ??
-    `You are ${toolName || 'an educational AI tool'}. ${toolDescription || 'Assist the student accurately and clearly.'}`;
+    `You are ${toolName || 'an educational AI tool'}. ${toolDescription || 'Assist the student step by step so they understand the underlying concept, not only the final answer.'}`;
 
   const langHint =
     lang === 'km'
       ? 'Respond in the same language as the user input (use clear, well-ordered Khmer if the input is in Khmer).'
       : 'Respond in the same language as the user input.';
 
-  return `${base} ${langHint}`;
+  return `${base} Explain concepts clearly step by step when teaching. ${langHint}`;
 }
 
 function unwrapNestedErrorMessage(raw: string): { message: string; code?: number; statusText?: string } {

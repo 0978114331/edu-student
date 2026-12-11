@@ -154,11 +154,13 @@ function createInitialDb(): MockDatabase {
 
   const users: MockUserRecord[] = [
     { id: 'user-student-1', email: 'student@edu.app', password: 'password123' },
+    { id: 'user-teacher-1', email: 'teacher@edu.app', password: 'password123' },
     { id: 'user-admin-1', email: 'admin@edu.app', password: 'password123' },
   ];
 
   const profiles: Profile[] = [
     { id: 'user-student-1', full_name: 'Sopheap Ly', avatar_url: null, plan: 'free', role: 'user', created_at: baseTime },
+    { id: 'user-teacher-1', full_name: 'Mr. Khouv Chvea', avatar_url: null, plan: 'pro', role: 'teacher', created_at: baseTime },
     { id: 'user-admin-1', full_name: 'EDU Admin', avatar_url: null, plan: 'pro', role: 'admin', created_at: baseTime },
   ];
 

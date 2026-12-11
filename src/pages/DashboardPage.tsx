@@ -8,21 +8,39 @@ import {
   TrendingUp,
   Bell,
   Crown,
-  Zap,
+  Flame,
   ArrowRight,
+  BookOpen,
+  Award,
+  Printer,
+  CheckCircle2,
+  Bookmark,
+  X,
 } from 'lucide-react';
 import type { AITool } from '@/lib/supabase';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
+import { useEducation } from '@/context/EducationContext';
 import { getToolIcon } from '@/data/catalog';
+import {
+  calculateStudyStreak,
+  computeAchievements,
+  computeCourseProgress,
+} from '@/lib/lmsEngine';
 
 export default function DashboardPage() {
   const { session, profile, loading } = useAuth();
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const { courses, posts, userProgress } = useEducation();
   const [favorites, setFavorites] = useState<AITool[]>([]);
   const [recent, setRecent] = useState<AITool[]>([]);
-  const [usageStats, setUsageStats] = useState<{ total: number; today: number }>({ total: 0, today: 0 });
+  const [usageStats, setUsageStats] = useState<{ total: number; today: number }>({
+    total: 0,
+    today: 0,
+  });
+  const [certCourseTitle, setCertCourseTitle] = useState<string | null>(null);
+  const isKm = lang === 'km';
 
   useEffect(() => {
     if (!session?.user) return;
@@ -36,7 +54,7 @@ export default function DashboardPage() {
       .then(({ data }) => {
         const tools = ((data ?? []) as unknown as { ai_tools: AITool | null }[])
           .map((r) => r.ai_tools)
-          .filter((t): t is AITool => !!t);
+          .filter((item): item is AITool => !!item);
         setFavorites(tools);
       });
 
@@ -65,7 +83,9 @@ export default function DashboardPage() {
       .then(({ data }) => {
         const start = new Date();
         start.setHours(0, 0, 0, 0);
-        const today = ((data ?? []) as { created_at: string }[]).filter((r) => new Date(r.created_at) >= start).length;
+        const today = ((data ?? []) as { created_at: string }[]).filter(
+          (r) => new Date(r.created_at) >= start
+        ).length;
         setUsageStats({ total: data?.length ?? 0, today });
       });
   }, [session]);
@@ -81,10 +101,24 @@ export default function DashboardPage() {
   if (!session) return <Navigate to="/login" replace />;
 
   const isPro = profile?.plan === 'pro';
+  const streak = calculateStudyStreak(userProgress.activityTimestamps);
+  const enrolledCourses = courses.filter((c) =>
+    userProgress.enrolledCourseIds.includes(c.id)
+  );
+  const savedCourses = courses.filter((c) => userProgress.savedCourseIds.includes(c.id));
+  const completedCoursesCount = enrolledCourses.filter(
+    (c) => computeCourseProgress(c.lessons, userProgress.completedLessonIds).isCompleted
+  ).length;
+  const achievements = computeAchievements({
+    completedLessonsCount: userProgress.completedLessonIds.length,
+    completedCoursesCount,
+    passedQuizzesCount: userProgress.quizAttempts.filter((a) => a.passed).length,
+    communityPostsCount: posts.filter((p) => p.authorId === session.user.id).length,
+  });
 
   return (
-    <div className="pt-16 min-h-screen">
-      <div className="section py-10">
+    <div className="pt-16 pb-20 md:pb-10 min-h-screen">
+      <div className="section py-8 sm:py-10">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
@@ -92,74 +126,232 @@ export default function DashboardPage() {
               <LayoutDashboard className="w-4 h-4" />
               <span className="text-sm font-semibold">{t('dashboard.title')}</span>
             </div>
-            <h1 className="text-3xl font-extrabold">
+            <h1 className="text-2xl sm:text-3xl font-extrabold">
               {t('dashboard.welcome')}, {profile?.full_name || 'Student'}!
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link to="/courses" className="btn-outline !py-2 !px-3.5 text-xs">
+              <BookOpen className="w-4 h-4" />
+              {t('nav.courses')}
+            </Link>
             {isPro ? (
-              <span className="badge-pro"><Crown className="w-3 h-3" /> {t('dashboard.proMember')}</span>
+              <span className="badge-pro">
+                <Crown className="w-3 h-3" /> {t('dashboard.proMember')}
+              </span>
             ) : (
-              <Link to="/pricing" className="btn-primary">
+              <Link to="/pricing" className="btn-primary !py-2 !px-4 text-xs">
                 <Crown className="w-4 h-4" /> {t('dashboard.upgradeToPro')}
               </Link>
             )}
           </div>
         </div>
 
-        {/* Stats */}
+        {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <StatCard icon={Sparkles} label={t('dashboard.totalUses')} value={usageStats.total} color="brand" />
-          <StatCard icon={Zap} label={t('dashboard.usedToday')} value={usageStats.today} color="accent" />
-          <StatCard icon={Heart} label={t('dashboard.favorites')} value={favorites.length} color="rose" />
-          <StatCard icon={TrendingUp} label={t('common.plan')} value={isPro ? 'Pro' : 'Free'} color="amber" />
+          <StatCard
+            icon={Flame}
+            label={isKm ? 'ថ្ងៃសិក្សាជាប់ៗគ្នា' : 'Study Streak'}
+            value={`${streak}d`}
+            color="amber"
+          />
+          <StatCard
+            icon={BookOpen}
+            label={isKm ? 'មេរៀនបានបញ្ចប់' : 'Lessons Done'}
+            value={userProgress.completedLessonIds.length}
+            color="brand"
+          />
+          <StatCard
+            icon={Sparkles}
+            label={t('dashboard.totalUses')}
+            value={usageStats.total}
+            color="accent"
+          />
+          <StatCard
+            icon={TrendingUp}
+            label={t('common.plan')}
+            value={isPro ? 'Pro' : 'Free'}
+            color="rose"
+          />
         </div>
 
         {/* Plan banner */}
         {!isPro && (
-          <div className="glass-strong rounded-2xl p-6 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="glass-strong rounded-2xl p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <h3 className="font-semibold text-lg">{t('dashboard.upgradeBanner')}</h3>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                 {t('dashboard.upgradeDesc')}
               </p>
             </div>
-            <Link to="/pricing" className="btn-primary whitespace-nowrap">
+            <Link to="/pricing" className="btn-primary whitespace-nowrap text-xs sm:text-sm">
               {t('dashboard.seePlans')} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         )}
 
+        {/* Enrolled Courses Progress + Certificate */}
+        <section className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-brand-600" />
+              {isKm ? 'វគ្គសិក្សារបស់ខ្ញុំ' : 'My Enrolled Courses'}
+            </h2>
+            <Link to="/courses" className="text-xs font-bold text-brand-600 hover:underline">
+              {t('common.viewAll')}
+            </Link>
+          </div>
+          {enrolledCourses.length === 0 ? (
+            <EmptyState text={isKm ? 'អ្នកមិនទាន់បានចុះឈ្មោះវគ្គសិក្សាណាមួយទេ។' : 'No enrolled courses yet. Browse courses to start learning.'} cta to="/courses" />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {enrolledCourses.map((course) => {
+                const prog = computeCourseProgress(course.lessons, userProgress.completedLessonIds);
+                return (
+                  <div key={course.id} className="card p-5 flex flex-col">
+                    <div className="text-xs font-semibold text-brand-600 dark:text-brand-400">
+                      {course.level} · {prog.completedCount}/{prog.totalCount} {t('courses.lessonsCount')}
+                    </div>
+                    <h3 className="font-bold text-base mt-1 line-clamp-1">
+                      {isKm ? course.titleKm : course.titleEn}
+                    </h3>
+                    <div className="mt-3 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-brand-600 rounded-full"
+                        style={{ width: `${prog.percentage}%` }}
+                      />
+                    </div>
+                    <div className="mt-4 flex items-center justify-between gap-2">
+                      <Link to={`/courses/${course.id}`} className="btn-primary !py-2 !px-3.5 text-xs">
+                        {t('courses.continue')}
+                      </Link>
+                      {prog.isCompleted && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCertCourseTitle(isKm ? course.titleKm : course.titleEn)
+                          }
+                          className="btn-outline !py-2 !px-3 text-xs"
+                        >
+                          <Award className="w-3.5 h-3.5 text-amber-500" />
+                          {isKm ? 'វិញ្ញាបនបត្រ' : 'Certificate'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Achievements & Quiz History */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          <section className="card p-5">
+            <h2 className="text-lg font-extrabold flex items-center gap-2 mb-4">
+              <Award className="w-5 h-5 text-amber-500" />
+              {isKm ? 'សញ្ញាសម្គាល់សិក្សា' : 'Learning Achievements'}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {achievements.map((ach) => (
+                <div
+                  key={ach.id}
+                  className={`rounded-xl border p-3.5 ${
+                    ach.unlocked
+                      ? 'bg-accent-50/70 dark:bg-accent-950/30 border-accent-300 dark:border-accent-800'
+                      : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-65'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-sm font-bold">
+                    <CheckCircle2
+                      className={`w-4 h-4 ${ach.unlocked ? 'text-accent-600' : 'text-slate-400'}`}
+                    />
+                    {isKm ? ach.titleKm : ach.titleEn}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {isKm ? ach.descKm : ach.descEn}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="card p-5">
+            <h2 className="text-lg font-extrabold flex items-center gap-2 mb-4">
+              <Bookmark className="w-5 h-5 text-brand-600" />
+              {isKm ? 'ប្រវត្តិតេស្ត & វគ្គដែលបានរក្សាទុក' : 'Quiz History & Saved'}
+            </h2>
+            {userProgress.quizAttempts.length > 0 ? (
+              <div className="space-y-2 mb-4">
+                {userProgress.quizAttempts.slice(0, 4).map((qa) => (
+                  <div
+                    key={qa.id}
+                    className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60"
+                  >
+                    <span className="font-semibold truncate pr-2">{qa.courseTitle}</span>
+                    <span
+                      className={`font-bold shrink-0 ${
+                        qa.passed ? 'text-accent-600' : 'text-amber-600'
+                      }`}
+                    >
+                      {qa.score}/{qa.total} ({qa.percentage}%)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 mb-4">
+                {isKm ? 'មិនទាន់មានលទ្ធផលតេស្តទេ។ សូមសាកល្បងតេស្តក្នុងមេរៀន។' : 'Complete a course quiz to see your score history here.'}
+              </p>
+            )}
+            {savedCourses.length > 0 && (
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                <div className="text-[11px] font-bold uppercase text-slate-400">
+                  {isKm ? 'វគ្គដែលបានរក្សាទុក' : 'Saved Courses'}
+                </div>
+                {savedCourses.map((c) => (
+                  <Link
+                    key={c.id}
+                    to={`/courses/${c.id}`}
+                    className="block text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline truncate"
+                  >
+                    → {isKm ? c.titleKm : c.titleEn}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* AI Tools Recent & Favorites (preserved) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Recent tools */}
           <section>
             <div className="flex items-center gap-2 mb-4">
               <Clock className="w-5 h-5 text-brand-500" />
               <h2 className="text-xl font-bold">{t('dashboard.recentlyUsed')}</h2>
             </div>
             {recent.length === 0 ? (
-              <EmptyState text={t('tools.noResults')} cta />
+              <EmptyState text={t('tools.noResults')} cta to="/tools" />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {recent.map((t) => (
-                  <MiniToolCard key={t.id} tool={t} />
+                {recent.map((tl) => (
+                  <MiniToolCard key={tl.id} tool={tl} />
                 ))}
               </div>
             )}
           </section>
 
-          {/* Favorites */}
           <section>
             <div className="flex items-center gap-2 mb-4">
               <Heart className="w-5 h-5 text-rose-500" />
               <h2 className="text-xl font-bold">{t('dashboard.favoriteTools')}</h2>
             </div>
             {favorites.length === 0 ? (
-              <EmptyState text="No favorites yet. Tap the heart on any tool to save it here." cta />
+              <EmptyState text="No favorites yet. Tap the heart on any tool to save it here." cta to="/tools" />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {favorites.map((t) => (
-                  <MiniToolCard key={t.id} tool={t} />
+                {favorites.map((tl) => (
+                  <MiniToolCard key={tl.id} tool={tl} />
                 ))}
               </div>
             )}
@@ -178,11 +370,6 @@ export default function DashboardPage() {
               text={t('hero.badge')}
               time="just now"
             />
-            <NotificationRow
-              title={t('section.featured.tools')}
-              text={t('hero.subtitle')}
-              time="2d ago"
-            />
             {!isPro && (
               <NotificationRow
                 title={t('dashboard.upgradeToPro')}
@@ -193,6 +380,46 @@ export default function DashboardPage() {
           </div>
         </section>
       </div>
+
+      {/* Printable Certificate Modal */}
+      {certCourseTitle && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border-4 border-brand-500/30 p-8 text-center shadow-2xl relative">
+            <button
+              type="button"
+              onClick={() => setCertCourseTitle(null)}
+              className="absolute top-4 right-4 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 print:hidden"
+              aria-label="Close certificate"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <Award className="w-14 h-14 text-amber-500 mx-auto mb-3" />
+            <div className="text-xs font-bold uppercase tracking-widest text-brand-600">
+              EDU Certificate of Completion
+            </div>
+            <h2 className="text-2xl font-extrabold mt-3">
+              {profile?.full_name || 'EDU Student'}
+            </h2>
+            <p className="text-sm text-slate-500 mt-2">
+              {isKm ? 'បានបញ្ចប់វគ្គសិក្សាដោយជោគជ័យ៖' : 'has successfully completed the course:'}
+            </p>
+            <div className="text-lg font-extrabold text-brand-700 dark:text-brand-300 mt-2">
+              {certCourseTitle}
+            </div>
+            <div className="text-xs text-slate-400 mt-4">
+              Issued on {new Date().toLocaleDateString()} · Learn Smarter. Grow Further.
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="btn-primary mt-6 !py-2.5 text-xs print:hidden"
+            >
+              <Printer className="w-4 h-4" />
+              {isKm ? 'បោះពុម្ព / រក្សាទុក PDF' : 'Print / Save PDF'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -210,7 +437,7 @@ function StatCard({
   value,
   color,
 }: {
-  icon: typeof Zap;
+  icon: typeof Flame;
   label: string;
   value: number | string;
   color: string;
@@ -220,7 +447,7 @@ function StatCard({
       <div className={`grid place-items-center w-10 h-10 rounded-xl bg-gradient-to-br ${COLOR_MAP[color]} mb-3`}>
         <Icon className="w-5 h-5" />
       </div>
-      <div className="text-2xl font-extrabold">{value}</div>
+      <div className="text-2xl font-extrabold tabular-nums">{value}</div>
       <div className="text-sm text-slate-500 dark:text-slate-400">{label}</div>
     </div>
   );
@@ -238,13 +465,13 @@ function MiniToolCard({ tool }: { tool: AITool }) {
   );
 }
 
-function EmptyState({ text, cta }: { text: string; cta?: boolean }) {
+function EmptyState({ text, cta, to = '/tools' }: { text: string; cta?: boolean; to?: string }) {
   const { t } = useLang();
   return (
     <div className="card p-8 text-center text-sm text-slate-500 dark:text-slate-400">
       <p>{text}</p>
       {cta && (
-        <Link to="/tools" className="btn-outline mt-4">
+        <Link to={to} className="btn-outline mt-4">
           {t('common.viewAll')}
         </Link>
       )}
@@ -268,3 +495,4 @@ function NotificationRow({ title, text, time }: { title: string; text: string; t
     </div>
   );
 }
+

@@ -3,10 +3,16 @@ import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { SiteContentProvider } from '@/context/SiteContentContext';
+import { EducationProvider } from '@/context/EducationContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BottomNav from '@/components/BottomNav';
+import { PWAConnectivityAndUpdate } from '@/components/PWAControls';
 import LandingPage from '@/pages/LandingPage';
+import CoursesPage from '@/pages/CoursesPage';
+import CourseDetailPage from '@/pages/CourseDetailPage';
+import CommunityPage from '@/pages/CommunityPage';
+import TeacherPortalPage from '@/pages/TeacherPortalPage';
 import ToolsPage from '@/pages/ToolsPage';
 import ToolDetailPage from '@/pages/ToolDetailPage';
 import ResourcesPage from '@/pages/ResourcesPage';
@@ -28,6 +34,10 @@ function AppShell() {
       <main className="flex-1 flex flex-col">
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/courses" element={<CoursesPage />} />
+          <Route path="/courses/:id" element={<CourseDetailPage />} />
+          <Route path="/community" element={<CommunityPage />} />
+          <Route path="/teacher" element={<TeacherPortalPage />} />
           <Route path="/tools" element={<ToolsPage />} />
           <Route path="/tools/:slug" element={<ToolDetailPage />} />
           <Route path="/resources" element={<ResourcesPage />} />
@@ -43,6 +53,7 @@ function AppShell() {
       </main>
       {!isWorkspaceRoute && <Footer />}
       <BottomNav />
+      <PWAConnectivityAndUpdate />
     </div>
   );
 }
@@ -53,9 +64,11 @@ function App() {
       <LanguageProvider>
         <SiteContentProvider>
           <AuthProvider>
-            <BrowserRouter>
-              <AppShell />
-            </BrowserRouter>
+            <EducationProvider>
+              <BrowserRouter>
+                <AppShell />
+              </BrowserRouter>
+            </EducationProvider>
           </AuthProvider>
         </SiteContentProvider>
       </LanguageProvider>
@@ -64,3 +77,4 @@ function App() {
 }
 
 export default App;
+

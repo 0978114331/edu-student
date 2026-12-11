@@ -20,6 +20,7 @@ import {
   transcribeAudioWithOpenAi,
   virtualTryOnOpenAi,
 } from './server/openai.ts';
+import { createRateLimiter, extractClientIp } from './server/rateLimit.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,6 +46,22 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   app.use(express.json({ limit: '16mb' }));
+
+  const aiRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 40 });
+  app.use('/api/ai', (req, res, next) => {
+    const ip = extractClientIp(req.headers, req.socket.remoteAddress);
+    const verdict = aiRateLimiter.check(ip);
+    res.setHeader('X-RateLimit-Remaining', String(verdict.remaining));
+    if (!verdict.allowed) {
+      res.setHeader('Retry-After', String(verdict.resetAfterSec));
+      res.status(429).json({
+        error: `Too many AI requests. Please wait ${verdict.resetAfterSec}s before trying again.`,
+        code: 'RATE_LIMITED',
+      });
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     const geminiConfigured = isGeminiConfigured();

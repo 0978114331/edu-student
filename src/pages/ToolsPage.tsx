@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search, SlidersHorizontal, Bot, Camera } from 'lucide-react';
 import type { AITool } from '@/lib/supabase';
 import { supabase } from '@/lib/supabase';
 import { TOOL_CATEGORIES } from '@/data/catalog';
@@ -12,7 +12,7 @@ type SortKey = 'rating' | 'name' | 'newest';
 
 export default function ToolsPage() {
   const { session } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tools, setTools] = useState<AITool[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -54,9 +54,10 @@ export default function ToolsPage() {
     if (!q) return tools;
     const lower = q.toLowerCase();
     return tools.filter(
-      (t) =>
-        t.name.toLowerCase().includes(lower) ||
-        (t.description ?? '').toLowerCase().includes(lower),
+      (item) =>
+        item.name.toLowerCase().includes(lower) ||
+        (item.description ?? '').toLowerCase().includes(lower) ||
+        item.category.toLowerCase().includes(lower)
     );
   }, [tools, q]);
 
@@ -68,7 +69,11 @@ export default function ToolsPage() {
         next.delete(toolId);
         return next;
       });
-      await supabase.from('favorites').delete().eq('tool_id', toolId).eq('user_id', session.user.id);
+      await supabase
+        .from('favorites')
+        .delete()
+        .eq('tool_id', toolId)
+        .eq('user_id', session.user.id);
     } else {
       setFavorites((prev) => new Set(prev).add(toolId));
       await supabase.from('favorites').insert({ tool_id: toolId, user_id: session.user.id });
@@ -85,10 +90,24 @@ export default function ToolsPage() {
   return (
     <div className="pt-16 min-h-screen">
       <div className="section py-10">
-        <h1 className="text-3xl font-extrabold">{t('tools.title')}</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-2">
-          {t('tools.subtitle', { count: tools.length })}
-        </p>
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold">{t('tools.title')}</h1>
+            <p className="text-slate-500 dark:text-slate-400 mt-2">
+              {t('tools.subtitle', { count: tools.length })}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/assistant" className="btn-primary text-sm">
+              <Bot className="w-4 h-4" />
+              {t('nav.aiTutor')}
+            </Link>
+            <Link to="/photo-studio" className="btn-outline text-sm">
+              <Camera className="w-4 h-4" />
+              {t('nav.photoStudio')}
+            </Link>
+          </div>
+        </div>
 
         {/* Search + filters */}
         <div className="mt-6 flex flex-col lg:flex-row gap-3">
@@ -106,9 +125,10 @@ export default function ToolsPage() {
               className="input !pl-12"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-slate-400" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <SlidersHorizontal className="w-4 h-4 text-slate-400 hidden sm:block" />
             <select
+              aria-label={t('common.plan')}
               value={filterPro}
               onChange={(e) => setFilterPro(e.target.value as typeof filterPro)}
               className="input !w-auto"
@@ -118,6 +138,7 @@ export default function ToolsPage() {
               <option value="pro">{t('common.pro')}</option>
             </select>
             <select
+              aria-label="Sort tools"
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
               className="input !w-auto"
@@ -129,23 +150,25 @@ export default function ToolsPage() {
           </div>
         </div>
 
-        {/* Category chips */}
+        {/* Category tabs */}
         <div className="mt-4 flex flex-wrap gap-2">
           <button
+            type="button"
             onClick={() => setCategory('')}
-            className={`badge transition ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
               !category
                 ? 'bg-brand-600 text-white'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
-            All
+            {lang === 'km' ? 'ទាំងអស់' : 'All'}
           </button>
           {TOOL_CATEGORIES.map((c) => (
             <button
+              type="button"
               key={c}
               onClick={() => setCategory(c)}
-              className={`badge transition ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                 category === c
                   ? 'bg-brand-600 text-white'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -156,9 +179,15 @@ export default function ToolsPage() {
           ))}
         </div>
 
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          {lang === 'km'
+            ? 'គាំទ្រភាសាខ្មែរ និងអង់គ្លេស · ផ្ញើរូបភាព/PDF ឬប្រើសំឡេង និងទាញយកជាឯកសារ PDF/Slides។'
+            : 'Supports Khmer & English · Attach images/PDFs or voice notes, and export outputs as PDF or Slide decks.'}
+        </p>
+
         {/* Grid */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-6">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="card p-5 h-56 animate-pulse">
                 <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
@@ -174,12 +203,12 @@ export default function ToolsPage() {
             <p>{t('tools.noResults')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-8">
-            {filtered.map((t) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-6">
+            {filtered.map((item) => (
               <ToolCard
-                key={t.id}
-                tool={t}
-                isFavorite={favorites.has(t.id)}
+                key={item.id}
+                tool={item}
+                isFavorite={favorites.has(item.id)}
                 onToggleFavorite={session ? toggleFavorite : undefined}
               />
             ))}

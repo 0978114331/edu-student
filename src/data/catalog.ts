@@ -17,6 +17,20 @@ import {
   Layers,
   type LucideIcon,
 } from 'lucide-react';
+import mathCover from '@/assets/images/course_math_cover_1796974064695.jpg';
+import codingCover from '@/assets/images/course_coding_cover_1796974064171.jpg';
+import heroStudentsCover from '@/assets/images/hero_edu_students_1796974064437.jpg';
+
+export function getResourceFallbackCover(category?: string | null): string {
+  const cat = (category ?? '').toLowerCase();
+  if (cat.includes('math') || cat.includes('science') || cat.includes('physics')) {
+    return mathCover;
+  }
+  if (cat.includes('program') || cat.includes('data') || cat.includes('cod') || cat.includes('tech')) {
+    return codingCover;
+  }
+  return heroStudentsCover;
+}
 
 export interface ToolMeta {
   name: string;
