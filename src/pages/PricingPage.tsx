@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
 import { useSiteContent } from '@/context/SiteContentContext';
 import PaymentModal from '@/components/PaymentModal';
+import { translatePaymentDesc } from '@/lib/i18nCatalog';
 
 const PLANS = [
   {
@@ -51,10 +52,11 @@ const PAYMENTS = [
 
 export default function PricingPage() {
   const { session, profile } = useAuth();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const { get: c } = useSiteContent();
   const [selected, setSelected] = useState<string | null>(null);
   const [showPayment, setShowPayment] = useState(false);
+  const isKm = lang === 'km';
 
   return (
     <div className="pt-16 min-h-screen">
@@ -93,7 +95,7 @@ export default function PricingPage() {
               <div className="mt-4 flex items-baseline gap-1">
                 <span className="text-4xl font-extrabold">{plan.price}</span>
                 <span className={`text-sm ${plan.highlighted ? 'text-white/70' : 'text-slate-500'}`}>
-                  {plan.period}
+                  {plan.period === '/month' ? (isKm ? '/ខែ' : '/month') : plan.period}
                 </span>
               </div>
               <ul className="space-y-2 mt-6 flex-1">
@@ -147,7 +149,9 @@ export default function PricingPage() {
                 }`}
               >
                 <div className="font-semibold text-sm">{p.name}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{p.desc}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {translatePaymentDesc(p.name, p.desc, lang)}
+                </div>
               </button>
             ))}
           </div>
@@ -169,7 +173,7 @@ export default function PricingPage() {
             onClose={() => setShowPayment(false)}
             itemType="plan"
             itemId={null}
-            itemName="Pro Plan — Unlimited AI"
+            itemName={isKm ? 'ផែនការ Pro — ប្រើ AI មិនកំណត់' : 'Pro Plan — Unlimited AI'}
             amount={9}
           />
         )}

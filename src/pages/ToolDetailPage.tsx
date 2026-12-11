@@ -40,6 +40,7 @@ import {
   parsePresentationSlides,
 } from '@/lib/pdfExport';
 import { formatFriendlyAiError, getToolStarterPrompts } from '@/lib/toolPrompts';
+import { translateTool } from '@/lib/i18nCatalog';
 import FormattedMessage from '@/components/FormattedMessage';
 import { AttachmentPreviewList, AttachmentTriggerButton } from '@/components/AttachmentBar';
 import VoiceInputButton from '@/components/VoiceInputButton';
@@ -459,6 +460,7 @@ export default function ToolDetailPage() {
   }
 
   const Icon = getToolIcon(tool.icon);
+  const tr = translateTool(tool, lang);
   const isPro = profile?.plan === 'pro';
   const limit = isPro ? Infinity : tool.usage_limit_free;
   const remaining = Math.max(0, limit - usageToday);
@@ -501,12 +503,12 @@ export default function ToolDetailPage() {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                  {tool.name}
+                  {tr.name}
                 </h1>
                 <span className="hidden sm:inline text-xs text-slate-400 tabular-nums whitespace-nowrap">
-                  ★ {Number(tool.rating).toFixed(1)} · {tool.category} ·{' '}
+                  ★ {Number(tool.rating).toFixed(1)} · {tr.category} ·{' '}
                   <span className={tool.is_pro ? 'text-brand-600 dark:text-brand-400 font-medium' : 'text-emerald-600 dark:text-emerald-400 font-medium'}>
-                    {tool.is_pro ? 'Pro' : 'Free'}
+                    {tool.is_pro ? t('common.pro') : t('common.free')}
                   </span>
                 </span>
               </div>
@@ -543,7 +545,7 @@ export default function ToolDetailPage() {
                 type="button"
                 onClick={toggleFavorite}
                 className="grid place-items-center w-8 h-8 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                aria-label="Favorite"
+                aria-label={isKm ? 'ចូលចិត្ត' : 'Favorite'}
               >
                 <Heart className={`w-4 h-4 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
               </button>
@@ -572,10 +574,10 @@ export default function ToolDetailPage() {
                   <Icon className="w-6 h-6 sm:w-7 sm:h-7" />
                 </div>
                 <h2 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  {tool.name}
+                  {tr.name}
                 </h2>
                 <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-1.5 sm:mt-2 max-w-xl leading-relaxed">
-                  {tool.description}
+                  {tr.description}
                 </p>
               </div>
 
@@ -666,7 +668,7 @@ export default function ToolDetailPage() {
                           <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 max-w-lg">
                             <img
                               src={m.imageUrl}
-                              alt={m.content || 'Generated visual'}
+                              alt={m.content || (isKm ? 'រូបភាពដែលបានបង្កើត' : 'Generated visual')}
                               className="w-full h-auto block"
                             />
                           </div>
@@ -698,7 +700,7 @@ export default function ToolDetailPage() {
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-bold text-brand-600 dark:text-brand-400 uppercase">
-                                    Slide {s.slideNumber}
+                                    {isKm ? `ស្លាយទី ${s.slideNumber}` : `Slide ${s.slideNumber}`}
                                   </span>
                                 </div>
                                 <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
@@ -922,7 +924,7 @@ export default function ToolDetailPage() {
             />
 
             <label htmlFor="tool-prompt-input" className="sr-only">
-              {tool.name} input
+              {tr.name}
             </label>
             <textarea
               ref={textareaRef}
@@ -1029,16 +1031,16 @@ export default function ToolDetailPage() {
                   <Icon className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{tool.name}</h3>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{tr.name}</h3>
                   <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     <span className="inline-flex items-center gap-1">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                       {Number(tool.rating).toFixed(1)} ({tool.reviews_count})
                     </span>
                     <span>·</span>
-                    <span>{tool.category}</span>
+                    <span>{tr.category}</span>
                     <span>·</span>
-                    <span>{tool.is_pro ? 'Pro' : 'Free'}</span>
+                    <span>{tool.is_pro ? t('common.pro') : t('common.free')}</span>
                   </div>
                 </div>
               </div>
@@ -1046,21 +1048,25 @@ export default function ToolDetailPage() {
                 type="button"
                 onClick={() => setShowInfo(false)}
                 className="grid place-items-center w-8 h-8 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                aria-label="Close"
+                aria-label={isKm ? 'បិទ' : 'Close'}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <p className="text-sm text-slate-600 dark:text-slate-300 mt-4 leading-relaxed">
-              {tool.description}
+              {tr.description}
             </p>
 
             <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
                 <div className="text-xs text-slate-500 dark:text-slate-400">{t('tool.dailyLimit')}</div>
                 <div className="font-semibold mt-0.5 tabular-nums">
-                  {isPro ? t('tool.unlimited') : `${tool.usage_limit_free}/day`}
+                  {isPro
+                    ? t('tool.unlimited')
+                    : isKm
+                      ? `${tool.usage_limit_free}/ថ្ងៃ`
+                      : `${tool.usage_limit_free}/day`}
                 </div>
               </div>
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
@@ -1088,8 +1094,20 @@ export default function ToolDetailPage() {
               <h4 className="text-sm font-semibold mb-3">{t('tool.reviews')}</h4>
               <div className="space-y-2.5">
                 {[
-                  { name: 'Sopheap L.', rating: 5, text: 'This tool saved me hours of work!' },
-                  { name: 'Dara K.', rating: 4, text: 'Very helpful, would recommend to other students.' },
+                  {
+                    name: isKm ? 'សុភាព L.' : 'Sopheap L.',
+                    rating: 5,
+                    text: isKm
+                      ? 'ឧបករណ៍នេះជួយសន្សំសំចៃពេលវេលាសិក្សារបស់ខ្ញុំបានច្រើនណាស់!'
+                      : 'This tool saved me hours of work!',
+                  },
+                  {
+                    name: isKm ? 'ដារ៉ា K.' : 'Dara K.',
+                    rating: 4,
+                    text: isKm
+                      ? 'មានប្រយោជន៍ខ្លាំងណាស់ សូមណែនាំដល់សិស្សនិស្សិតផ្សេងទៀត។'
+                      : 'Very helpful, would recommend to other students.',
+                  },
                 ].map((r, i) => (
                   <div key={i} className="p-3 rounded-xl border border-slate-200/70 dark:border-slate-800 text-sm">
                     <div className="flex items-center justify-between">
@@ -1118,7 +1136,7 @@ export default function ToolDetailPage() {
           onClose={() => setShowPayment(false)}
           itemType="tool"
           itemId={tool.id}
-          itemName={tool.name}
+          itemName={tr.name}
           amount={Number(tool.price)}
           onSuccess={() => setHasPurchased(true)}
         />

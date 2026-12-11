@@ -24,7 +24,8 @@ export default function PaymentModal({
   onSuccess,
 }: PaymentModalProps) {
   const { session, refreshProfile } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const isKm = lang === 'km';
   const [cardNumber, setCardNumber] = useState('');
   const [cardName, setCardName] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -51,23 +52,23 @@ export default function PaymentModal({
     setError(null);
 
     if (cardNumber.replace(/\s/g, '').length < 16) {
-      setError('Please enter a valid card number');
+      setError(isKm ? 'សូមបញ្ចូលលេខកាតឱ្យបានត្រឹមត្រូវ (១៦ ខ្ទង់)' : 'Please enter a valid card number');
       return;
     }
     if (!cardName.trim()) {
-      setError('Please enter the cardholder name');
+      setError(isKm ? 'សូមបញ្ចូលឈ្មោះម្ចាស់កាត' : 'Please enter the cardholder name');
       return;
     }
     if (expiry.length < 5) {
-      setError('Please enter a valid expiry date');
+      setError(isKm ? 'សូមបញ្ចូលថ្ងៃផុតកំណត់ឱ្យបានត្រឹមត្រូវ' : 'Please enter a valid expiry date');
       return;
     }
     if (cvv.length < 3) {
-      setError('Please enter a valid CVV');
+      setError(isKm ? 'សូមបញ្ចូលលេខកូដ CVV ឱ្យបានត្រឹមត្រូវ' : 'Please enter a valid CVV');
       return;
     }
     if (!session?.user) {
-      setError('Please sign in first');
+      setError(isKm ? 'សូមចូលគណនីជាមុនសិន' : 'Please sign in first');
       return;
     }
 
@@ -88,7 +89,7 @@ export default function PaymentModal({
     setProcessing(false);
 
     if (insertError) {
-      setError('Payment failed. Please try again.');
+      setError(isKm ? 'ការទូទាត់បរាជ័យ។ សូមព្យាយាមម្តងទៀត។' : 'Payment failed. Please try again.');
       return;
     }
 
@@ -120,7 +121,7 @@ export default function PaymentModal({
         <button
           onClick={onClose}
           className="absolute top-4 right-4 btn-ghost !p-1.5"
-          aria-label="Close"
+          aria-label={isKm ? 'បិទ' : 'Close'}
         >
           <X className="w-5 h-5" />
         </button>

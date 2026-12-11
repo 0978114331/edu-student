@@ -15,6 +15,7 @@ import { canManageCourse, isTeacherOrAdmin } from '@/lib/rbac';
 import { useEducation } from '@/context/EducationContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
+import { translateCourseLevel } from '@/lib/i18nCatalog';
 
 export default function TeacherPortalPage() {
   const { lang, t } = useLang();
@@ -113,7 +114,7 @@ export default function TeacherPortalPage() {
       level: courseLevel,
       isPremium: coursePremium,
       teacherId: currentUserId,
-      teacherName: profile?.full_name || 'EDU Teacher',
+      teacherName: profile?.full_name || (isKm ? 'គ្រូបង្រៀន EDU' : 'EDU Teacher'),
     });
     setSelectedCourseId(created.id);
     setCourseTitleEn('');
@@ -187,7 +188,13 @@ export default function TeacherPortalPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">
-              {profile?.role === 'admin' ? 'Admin · Teacher Studio' : 'Teacher Studio'}
+              {profile?.role === 'admin'
+                ? isKm
+                  ? 'អេដមីន · ស្ទូឌីយោគ្រូបង្រៀន'
+                  : 'Admin · Teacher Studio'
+                : isKm
+                  ? 'ស្ទូឌីយោគ្រូបង្រៀន'
+                  : 'Teacher Studio'}
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1 flex items-center gap-2">
               <GraduationCap className="w-7 h-7 text-brand-600" />
@@ -254,10 +261,17 @@ export default function TeacherPortalPage() {
                   <div key={sub.id} className="card p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                       <span className="font-bold text-slate-900 dark:text-slate-100">
-                        {sub.studentName} · {assign?.titleEn ?? sub.courseId}
+                        {sub.studentName} ·{' '}
+                        {(isKm ? assign?.titleKm : assign?.titleEn) ?? sub.courseId}
                       </span>
                       <span>
-                        {sub.status === 'graded' ? `Score: ${sub.score}/100` : 'Pending Grade'}
+                        {sub.status === 'graded'
+                          ? isKm
+                            ? `ពិន្ទុ៖ ${sub.score}/100`
+                            : `Score: ${sub.score}/100`
+                          : isKm
+                            ? 'រង់ចាំការដាក់ពិន្ទុ'
+                            : 'Pending Grade'}
                       </span>
                     </div>
                     <p className="text-sm text-slate-700 dark:text-slate-200 mt-2 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl">
@@ -276,7 +290,7 @@ export default function TeacherPortalPage() {
                           }))
                         }
                         className="input sm:!w-28 text-xs"
-                        aria-label="Score"
+                        aria-label={isKm ? 'ពិន្ទុ' : 'Score'}
                       />
                       <input
                         value={feedbackDrafts[sub.id] ?? sub.feedback ?? ''}
@@ -318,13 +332,13 @@ export default function TeacherPortalPage() {
                   required
                   value={courseTitleEn}
                   onChange={(e) => setCourseTitleEn(e.target.value)}
-                  placeholder="Course title (EN)"
+                  placeholder={isKm ? 'ចំណងជើងវគ្គសិក្សា (អង់គ្លេស)' : 'Course title (EN)'}
                   className="input text-sm"
                 />
                 <input
                   value={courseTitleKm}
                   onChange={(e) => setCourseTitleKm(e.target.value)}
-                  placeholder="ចំណងជើងវគ្គសិក្សា (KH)"
+                  placeholder={isKm ? 'ចំណងជើងវគ្គសិក្សា (ខ្មែរ)' : 'Course title (KH)'}
                   className="input text-sm"
                 />
                 <textarea
@@ -355,9 +369,9 @@ export default function TeacherPortalPage() {
                     }
                     className="input text-xs"
                   >
-                    <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Advanced">Advanced</option>
+                    <option value="Beginner">{translateCourseLevel('Beginner', lang)}</option>
+                    <option value="Intermediate">{translateCourseLevel('Intermediate', lang)}</option>
+                    <option value="Advanced">{translateCourseLevel('Advanced', lang)}</option>
                   </select>
                 </div>
                 <label className="flex items-center gap-2 text-xs font-medium">
@@ -366,7 +380,7 @@ export default function TeacherPortalPage() {
                     checked={coursePremium}
                     onChange={(e) => setCoursePremium(e.target.checked)}
                   />
-                  Pro Course
+                  {isKm ? 'វគ្គសិក្សា Pro' : 'Pro Course'}
                 </label>
                 <button type="submit" className="btn-primary w-full !py-2.5 text-xs">
                   {t('teacher.createCourse')}
@@ -395,14 +409,15 @@ export default function TeacherPortalPage() {
                         {isKm ? c.titleKm : c.titleEn}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        {c.lessons.length} lessons · {c.quiz.length} quiz questions
+                        {c.lessons.length} {t('courses.lessonsCount')} · {c.quiz.length}{' '}
+                        {isKm ? 'សំណួរ Quiz' : 'quiz questions'}
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => deleteCourse(c.id)}
                       className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
-                      aria-label="Delete course"
+                      aria-label={isKm ? 'លុបវគ្គសិក្សា' : 'Delete course'}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -427,7 +442,7 @@ export default function TeacherPortalPage() {
                         required
                         value={lessonTitleEn}
                         onChange={(e) => setLessonTitleEn(e.target.value)}
-                        placeholder="Lesson title..."
+                        placeholder={isKm ? 'ចំណងជើងមេរៀន...' : 'Lesson title...'}
                         className="input sm:col-span-2 text-sm"
                       />
                       <select
@@ -435,9 +450,9 @@ export default function TeacherPortalPage() {
                         onChange={(e) => setLessonType(e.target.value as LessonType)}
                         className="input text-xs"
                       >
-                        <option value="text">Text Notes</option>
-                        <option value="video">Video Lesson</option>
-                        <option value="pdf">PDF Handout</option>
+                        <option value="text">{isKm ? 'មេរៀនអត្ថបទ' : 'Text Notes'}</option>
+                        <option value="video">{isKm ? 'មេរៀនវីដេអូ' : 'Video Lesson'}</option>
+                        <option value="pdf">{isKm ? 'ឯកសារ PDF' : 'PDF Handout'}</option>
                       </select>
                     </div>
                     <textarea
@@ -445,7 +460,11 @@ export default function TeacherPortalPage() {
                       rows={3}
                       value={lessonContent}
                       onChange={(e) => setLessonContent(e.target.value)}
-                      placeholder="Lesson markdown explanation & examples..."
+                      placeholder={
+                        isKm
+                          ? 'ខ្លឹមសារមេរៀន និងឧទាហរណ៍...'
+                          : 'Lesson markdown explanation & examples...'
+                      }
                       className="input resize-none text-sm"
                     />
                     <button type="submit" className="btn-primary !py-2 text-xs">
@@ -461,16 +480,22 @@ export default function TeacherPortalPage() {
                         onChange={(e) => setQuizType(e.target.value as QuizQuestionType)}
                         className="input text-xs"
                       >
-                        <option value="mcq">Multiple Choice</option>
-                        <option value="tf">True / False</option>
-                        <option value="fill">Fill in Blank</option>
+                        <option value="mcq">{isKm ? 'ជម្រើសច្រើន (MCQ)' : 'Multiple Choice'}</option>
+                        <option value="tf">{isKm ? 'ពិត / មិនពិត' : 'True / False'}</option>
+                        <option value="fill">{isKm ? 'បំពេញចន្លោះ' : 'Fill in Blank'}</option>
                       </select>
                       <input
                         required
                         value={quizAnswer}
                         onChange={(e) => setQuizAnswer(e.target.value)}
                         placeholder={
-                          quizType === 'tf' ? 'true or false' : 'Exact correct answer'
+                          quizType === 'tf'
+                            ? isKm
+                              ? 'true ឬ false'
+                              : 'true or false'
+                            : isKm
+                              ? 'ចម្លើយត្រឹមត្រូវ'
+                              : 'Exact correct answer'
                         }
                         className="input sm:col-span-2 text-sm"
                       />
@@ -479,14 +504,18 @@ export default function TeacherPortalPage() {
                       required
                       value={quizQuestion}
                       onChange={(e) => setQuizQuestion(e.target.value)}
-                      placeholder="Quiz question..."
+                      placeholder={isKm ? 'សំណួរ Quiz...' : 'Quiz question...'}
                       className="input text-sm"
                     />
                     {quizType === 'mcq' && (
                       <input
                         value={quizOptionsCsv}
                         onChange={(e) => setQuizOptionsCsv(e.target.value)}
-                        placeholder="Comma-separated options (e.g. A, B, C)"
+                        placeholder={
+                          isKm
+                            ? 'ជម្រើសបំបែកដោយក្បៀស (ឧ. A, B, C)'
+                            : 'Comma-separated options (e.g. A, B, C)'
+                        }
                         className="input text-xs"
                       />
                     )}
@@ -502,7 +531,7 @@ export default function TeacherPortalPage() {
                         required
                         value={assignTitle}
                         onChange={(e) => setAssignTitle(e.target.value)}
-                        placeholder="Assignment title..."
+                        placeholder={isKm ? 'ចំណងជើងកិច្ចការ...' : 'Assignment title...'}
                         className="input sm:col-span-2 text-sm"
                       />
                       <input
@@ -517,7 +546,7 @@ export default function TeacherPortalPage() {
                       rows={2}
                       value={assignPrompt}
                       onChange={(e) => setAssignPrompt(e.target.value)}
-                      placeholder="Instructions for students..."
+                      placeholder={isKm ? 'ការណែនាំសម្រាប់សិស្ស...' : 'Instructions for students...'}
                       className="input resize-none text-sm"
                     />
                     <button type="submit" className="btn-outline !py-2 text-xs">

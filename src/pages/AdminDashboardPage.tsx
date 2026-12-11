@@ -32,6 +32,15 @@ import { useLang } from '@/context/LanguageContext';
 import { useSiteContent } from '@/context/SiteContentContext';
 import { useEducation } from '@/context/EducationContext';
 import { TOOL_CATEGORIES, RESOURCE_TYPES, getToolIcon, TOOL_ICONS } from '@/data/catalog';
+import {
+  translateCategory,
+  translateCreator,
+  translateResource,
+  translateResourceType,
+  translateRoleLabel,
+  translateSubjectSlug,
+  translateTool,
+} from '@/lib/i18nCatalog';
 
 type Tab =
   | 'overview'
@@ -381,6 +390,7 @@ export default function AdminDashboardPage() {
                       <tbody>
                         {tools.map((tool) => {
                           const Icon = getToolIcon(tool.icon);
+                          const trTool = translateTool(tool, lang);
                           return (
                             <tr key={tool.id} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/30">
                               <td className="p-3">
@@ -388,10 +398,10 @@ export default function AdminDashboardPage() {
                                   <div className="grid place-items-center w-8 h-8 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400">
                                     <Icon className="w-4 h-4" />
                                   </div>
-                                  <span className="font-medium">{tool.name}</span>
+                                  <span className="font-medium">{trTool.name}</span>
                                 </div>
                               </td>
-                              <td className="p-3 text-slate-500">{tool.category}</td>
+                              <td className="p-3 text-slate-500">{trTool.category}</td>
                               <td className="p-3">
                                 {tool.is_pro ? <span className="badge-pro">{t('common.pro')}</span> : <span className="badge-free">{t('common.free')}</span>}
                               </td>
@@ -449,11 +459,13 @@ export default function AdminDashboardPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {resources.map((r) => (
-                          <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/30">
-                            <td className="p-3 font-medium">{r.name}</td>
-                            <td className="p-3 text-slate-500">{r.category}</td>
-                            <td className="p-3 capitalize text-slate-500">{r.type}</td>
+                        {resources.map((r) => {
+                          const trRes = translateResource(r, lang);
+                          return (
+                            <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/30">
+                              <td className="p-3 font-medium">{trRes.name}</td>
+                              <td className="p-3 text-slate-500">{trRes.category}</td>
+                              <td className="p-3 capitalize text-slate-500">{trRes.type}</td>
                             <td className="p-3">
                               {r.is_premium ? <span className="badge-pro">{t('common.premium')}</span> : <span className="badge-free">{t('common.free')}</span>}
                             </td>
@@ -476,7 +488,8 @@ export default function AdminDashboardPage() {
                               </div>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -518,7 +531,9 @@ export default function AdminDashboardPage() {
                               <div className="font-medium">
                                 {lang === 'km' ? course.titleKm : course.titleEn}
                               </div>
-                              <div className="text-xs text-slate-400 capitalize">{course.subject}</div>
+                              <div className="text-xs text-slate-400 capitalize">
+                                {translateSubjectSlug(course.subject, lang)}
+                              </div>
                             </td>
                             <td className="p-3 text-slate-600 dark:text-slate-300">
                               {course.teacherName}
@@ -595,7 +610,7 @@ export default function AdminDashboardPage() {
                                       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                                 }`}
                               >
-                                {u.role}
+                                {translateRoleLabel(u.role, lang)}
                               </span>
                             </td>
                             <td className="p-3">
@@ -610,14 +625,14 @@ export default function AdminDashboardPage() {
                                   </button>
                                 )}
                                 <select
-                                  aria-label={`Change role for ${u.full_name || u.id}`}
+                                  aria-label={`${lang === 'km' ? 'ប្តូរតួនាទីសម្រាប់' : 'Change role for'} ${u.full_name || u.id}`}
                                   value={u.role}
                                   onChange={(e) => updateUserRole(u.id, e.target.value as Role)}
                                   className="input !w-auto !py-1 !px-2 text-xs"
                                 >
-                                  <option value="user">User / Student</option>
-                                  <option value="teacher">Teacher</option>
-                                  <option value="admin">Admin</option>
+                                  <option value="user">{translateRoleLabel('user', lang)}</option>
+                                  <option value="teacher">{translateRoleLabel('teacher', lang)}</option>
+                                  <option value="admin">{translateRoleLabel('admin', lang)}</option>
                                 </select>
                               </div>
                             </td>
@@ -653,7 +668,9 @@ export default function AdminDashboardPage() {
                   </button>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {testimonials.map((tm) => (
+                  {testimonials.map((tm) => {
+                    const trTm = translateCreator(tm, lang);
+                    return (
                     <div key={tm.id} className="card p-5">
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
@@ -662,7 +679,7 @@ export default function AdminDashboardPage() {
                           )}
                           <div>
                             <div className="font-semibold text-sm">{tm.name}</div>
-                            <div className="text-xs text-slate-500">{tm.role}</div>
+                            <div className="text-xs text-slate-500">{trTm.role}</div>
                           </div>
                         </div>
                         <div className="flex items-center gap-1">
@@ -687,9 +704,10 @@ export default function AdminDashboardPage() {
                           <Star key={i} className={`w-3 h-3 ${i < tm.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
                         ))}
                       </div>
-                      <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">"{tm.text}"</p>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">"{trTm.text}"</p>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -699,7 +717,8 @@ export default function AdminDashboardPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold mb-3">
-                    {t('admin.moderation')} ({reports.filter((r) => !r.resolved).length} open)
+                    {t('admin.moderation')} ({reports.filter((r) => !r.resolved).length}{' '}
+                    {lang === 'km' ? 'កំពុងបើក' : 'open'})
                   </h2>
                   {reports.length === 0 ? (
                     <div className="card p-6 text-sm text-slate-500">
@@ -718,7 +737,8 @@ export default function AdminDashboardPage() {
                           <div className="flex items-center gap-2 flex-wrap">
                             {rep.resolved ? (
                               <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600">
-                                <CheckCircle2 className="w-3.5 h-3.5" /> Resolved
+                                <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+                                {lang === 'km' ? 'បានដោះស្រាយ' : 'Resolved'}
                               </span>
                             ) : (
                               <>
@@ -727,14 +747,14 @@ export default function AdminDashboardPage() {
                                   onClick={() => resolveReport(rep.id, true)}
                                   className="btn-outline !py-1.5 !px-3 text-xs"
                                 >
-                                  Hide Post & Resolve
+                                  {lang === 'km' ? 'លាក់អត្ថបទ និងដោះស្រាយ' : 'Hide Post & Resolve'}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => resolveReport(rep.id, false)}
                                   className="btn-ghost !py-1.5 !px-3 text-xs"
                                 >
-                                  Dismiss
+                                  {lang === 'km' ? 'បដិសេធ' : 'Dismiss'}
                                 </button>
                               </>
                             )}
@@ -743,7 +763,7 @@ export default function AdminDashboardPage() {
                               onClick={() => deletePost(rep.postId)}
                               className="btn-ghost !py-1.5 !px-3 text-xs text-rose-600"
                             >
-                              Delete Post
+                              {lang === 'km' ? 'លុបអត្ថបទ' : 'Delete Post'}
                             </button>
                           </div>
                         </div>
@@ -770,9 +790,19 @@ export default function AdminDashboardPage() {
                         <tbody>
                           {posts.map((post) => (
                             <tr key={post.id} className="border-t border-slate-100 dark:border-slate-800">
-                              <td className="p-3 font-medium">{post.title}</td>
+                              <td className="p-3 font-medium">
+                                {lang === 'km' && post.titleKm ? post.titleKm : post.title}
+                              </td>
                               <td className="p-3 text-slate-500">{post.authorName}</td>
-                              <td className="p-3 capitalize text-slate-500">{post.status}</td>
+                              <td className="p-3 capitalize text-slate-500">
+                                {post.status === 'active'
+                                  ? lang === 'km'
+                                    ? 'សកម្ម'
+                                    : 'active'
+                                  : lang === 'km'
+                                    ? 'បានលាក់'
+                                    : 'hidden'}
+                              </td>
                               <td className="p-3">
                                 <div className="flex items-center gap-1">
                                   <button
@@ -781,7 +811,15 @@ export default function AdminDashboardPage() {
                                       setPostStatus(post.id, post.status === 'active' ? 'hidden' : 'active')
                                     }
                                     className="btn-ghost !p-2"
-                                    aria-label={post.status === 'active' ? 'Hide post' : 'Show post'}
+                                    aria-label={
+                                      post.status === 'active'
+                                        ? lang === 'km'
+                                          ? 'លាក់អត្ថបទ'
+                                          : 'Hide post'
+                                        : lang === 'km'
+                                          ? 'បង្ហាញអត្ថបទ'
+                                          : 'Show post'
+                                    }
                                   >
                                     {post.status === 'active' ? (
                                       <EyeOff className="w-4 h-4" />
@@ -793,7 +831,7 @@ export default function AdminDashboardPage() {
                                     type="button"
                                     onClick={() => deletePost(post.id)}
                                     className="btn-ghost !p-2 text-rose-500"
-                                    aria-label={`Delete post ${post.title}`}
+                                    aria-label={`${lang === 'km' ? 'លុបអត្ថបទ' : 'Delete post'} ${post.title}`}
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -835,23 +873,39 @@ export default function AdminDashboardPage() {
                   </p>
                   <div className="space-y-2 text-sm pt-2">
                     <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                      <span>Gemini Engine</span>
+                      <span>{lang === 'km' ? 'ប្រព័ន្ធ Gemini' : 'Gemini Engine'}</span>
                       <span className="font-semibold">
-                        {healthStatus?.geminiConfigured ? 'Configured' : 'Not configured'}
+                        {healthStatus?.geminiConfigured
+                          ? lang === 'km'
+                            ? 'បានកំណត់រចនាសម្ព័ន្ធ'
+                            : 'Configured'
+                          : lang === 'km'
+                            ? 'មិនទាន់កំណត់'
+                            : 'Not configured'}
                       </span>
                     </div>
                     <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                      <span>OpenAI Engine</span>
+                      <span>{lang === 'km' ? 'ប្រព័ន្ធ OpenAI' : 'OpenAI Engine'}</span>
                       <span className="font-semibold">
-                        {healthStatus?.openAiConfigured ? 'Configured' : 'Not configured'}
+                        {healthStatus?.openAiConfigured
+                          ? lang === 'km'
+                            ? 'បានកំណត់រចនាសម្ព័ន្ធ'
+                            : 'Configured'
+                          : lang === 'km'
+                            ? 'មិនទាន់កំណត់'
+                            : 'Not configured'}
                       </span>
                     </div>
                     <div className="flex justify-between py-2">
-                      <span>PWA Service Worker Support</span>
+                      <span>{lang === 'km' ? 'ការគាំទ្រ PWA Offline' : 'PWA Service Worker Support'}</span>
                       <span className="font-semibold">
                         {typeof navigator !== 'undefined' && 'serviceWorker' in navigator
-                          ? 'Supported'
-                          : 'Unavailable'}
+                          ? lang === 'km'
+                            ? 'គាំទ្រ'
+                            : 'Supported'
+                          : lang === 'km'
+                            ? 'មិនដំណើរការ'
+                            : 'Unavailable'}
                       </span>
                     </div>
                   </div>
@@ -954,7 +1008,7 @@ function StatBox({ icon: Icon, label, value, color }: { icon: typeof Users; labe
 }
 
 function PurchaseTable({ purchases, tools }: { purchases: Purchase[]; tools: AITool[] }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   if (purchases.length === 0) {
     return <div className="p-6 text-center text-sm text-slate-500">{t('admin.purchases')}</div>;
   }
@@ -971,10 +1025,15 @@ function PurchaseTable({ purchases, tools }: { purchases: Purchase[]; tools: AIT
         </thead>
         <tbody>
           {purchases.map((p) => {
-            const toolName = p.item_type === 'tool' ? tools.find((t) => t.id === p.item_id)?.name : 'Pro Plan';
+            const matchedTool = p.item_type === 'tool' ? tools.find((tl) => tl.id === p.item_id) : undefined;
+            const toolName = matchedTool
+              ? translateTool(matchedTool, lang).name
+              : lang === 'km'
+                ? 'ផែនការ Pro'
+                : 'Pro Plan';
             return (
               <tr key={p.id} className="border-t border-slate-100 dark:border-slate-800">
-                <td className="p-3 font-medium">{toolName ?? '—'}</td>
+                <td className="p-3 font-medium">{toolName}</td>
                 <td className="p-3 font-semibold">${Number(p.amount).toFixed(2)}</td>
                 <td className="p-3 text-slate-500">{p.payment_method} {p.card_last4 ? `****${p.card_last4}` : ''}</td>
                 <td className="p-3 text-slate-500">{new Date(p.created_at).toLocaleDateString()}</td>
@@ -988,7 +1047,7 @@ function PurchaseTable({ purchases, tools }: { purchases: Purchase[]; tools: AIT
 }
 
 function ToolModal({ tool, onClose, onSave }: { tool: AITool | null; onClose: () => void; onSave: (t: AITool) => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [form, setForm] = useState({
     name: tool?.name ?? '',
     slug: tool?.slug ?? '',
@@ -1057,7 +1116,7 @@ function ToolModal({ tool, onClose, onSave }: { tool: AITool | null; onClose: ()
           <Field label={t('admin.toolCategory')}>
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="input">
               {TOOL_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c}>{translateCategory(c, lang)}</option>
               ))}
             </select>
           </Field>
@@ -1090,7 +1149,7 @@ function ToolModal({ tool, onClose, onSave }: { tool: AITool | null; onClose: ()
 }
 
 function ResourceModal({ resource, onClose, onSave }: { resource: Resource | null; onClose: () => void; onSave: (r: Resource) => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [form, setForm] = useState({
     name: resource?.name ?? '',
     description: resource?.description ?? '',
@@ -1145,7 +1204,7 @@ function ResourceModal({ resource, onClose, onSave }: { resource: Resource | nul
           <Field label={t('admin.resourceType')}>
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="input">
               {RESOURCE_TYPES.map((tp) => (
-                <option key={tp} value={tp}>{tp}</option>
+                <option key={tp} value={tp}>{translateResourceType(tp, lang)}</option>
               ))}
             </select>
           </Field>
@@ -1156,8 +1215,17 @@ function ResourceModal({ resource, onClose, onSave }: { resource: Resource | nul
         <Field label={t('admin.resourceImage')}>
           <input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} className="input" placeholder="https://..." />
         </Field>
-        <Field label="Content URL">
-          <input value={form.content_url} onChange={(e) => setForm({ ...form, content_url: e.target.value })} className="input" placeholder="https://... (link to course, PDF, video, etc.)" />
+        <Field label={lang === 'km' ? 'តំណភ្ជាប់ខ្លឹមសារ' : 'Content URL'}>
+          <input
+            value={form.content_url}
+            onChange={(e) => setForm({ ...form, content_url: e.target.value })}
+            className="input"
+            placeholder={
+              lang === 'km'
+                ? 'https://... (តំណភ្ជាប់ទៅវគ្គសិក្សា PDF វីដេអូ ។ល។)'
+                : 'https://... (link to course, PDF, video, etc.)'
+            }
+          />
         </Field>
         <Field label={t('admin.toolRating')}>
           <input type="number" step="0.1" max="5" value={form.rating} onChange={(e) => setForm({ ...form, rating: Number(e.target.value) })} className="input" />
@@ -1179,12 +1247,12 @@ function ResourceModal({ resource, onClose, onSave }: { resource: Resource | nul
 }
 
 const CONTENT_SECTIONS = [
-  { key: 'hero', label: 'Hero Section' },
-  { key: 'stats', label: 'Stats Section' },
-  { key: 'features', label: 'Features Section' },
-  { key: 'faq', label: 'FAQ Section' },
-  { key: 'contact', label: 'Contact Section' },
-  { key: 'pricing', label: 'Pricing Section' },
+  { key: 'hero', labelEn: 'Hero Section', labelKm: 'ផ្នែក Hero' },
+  { key: 'stats', labelEn: 'Stats Section', labelKm: 'ផ្នែកស្ថិតិ' },
+  { key: 'features', labelEn: 'Features Section', labelKm: 'ផ្នែកលក្ខណៈពិសេស' },
+  { key: 'faq', labelEn: 'FAQ Section', labelKm: 'ផ្នែកសំណួរញឹកញាប់' },
+  { key: 'contact', labelEn: 'Contact Section', labelKm: 'ផ្នែកទំនាក់ទំនង' },
+  { key: 'pricing', labelEn: 'Pricing Section', labelKm: 'ផ្នែកតម្លៃ' },
 ];
 
 function ContentCMSEditor({ content, contentSection, setContentSection, saving, msg, onSave }: {
@@ -1195,13 +1263,18 @@ function ContentCMSEditor({ content, contentSection, setContentSection, saving, 
   msg: string | null;
   onSave: (row: SiteContentRow, valueEn: string, valueKm: string) => void;
 }) {
+  const { lang } = useLang();
   const sectionRows = Object.values(content).filter((r) => r.section === contentSection);
 
   return (
     <div>
-      <h2 className="text-xl font-bold mb-4">Content Management</h2>
+      <h2 className="text-xl font-bold mb-4">
+        {lang === 'km' ? 'ការគ្រប់គ្រងខ្លឹមសារគេហទំព័រ' : 'Content Management'}
+      </h2>
       <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-        Edit page content here. Changes appear instantly on the frontend.
+        {lang === 'km'
+          ? 'កែប្រែខ្លឹមសារទំព័រនៅទីនេះ។ ការផ្លាស់ប្តូរនឹងបង្ហាញភ្លាមៗនៅលើគេហទំព័រ។'
+          : 'Edit page content here. Changes appear instantly on the frontend.'}
       </p>
 
       <div className="flex flex-wrap gap-2 mb-6">
@@ -1211,7 +1284,7 @@ function ContentCMSEditor({ content, contentSection, setContentSection, saving, 
             onClick={() => setContentSection(s.key)}
             className={`badge transition ${contentSection === s.key ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-100 dark:hover:bg-brand-900/40'}`}
           >
-            {s.label}
+            {lang === 'km' ? s.labelKm : s.labelEn}
           </button>
         ))}
       </div>
@@ -1224,7 +1297,9 @@ function ContentCMSEditor({ content, contentSection, setContentSection, saving, 
 
       <div className="space-y-4">
         {sectionRows.length === 0 && (
-          <div className="card p-6 text-center text-sm text-slate-500">No content for this section.</div>
+          <div className="card p-6 text-center text-sm text-slate-500">
+            {lang === 'km' ? 'មិនមានខ្លឹមសារសម្រាប់ផ្នែកនេះទេ។' : 'No content for this section.'}
+          </div>
         )}
         {sectionRows.map((row) => (
           <ContentRowEditor key={row.id} row={row} saving={saving} onSave={onSave} />
@@ -1235,6 +1310,7 @@ function ContentCMSEditor({ content, contentSection, setContentSection, saving, 
 }
 
 function ContentRowEditor({ row, saving, onSave }: { row: SiteContentRow; saving: boolean; onSave: (row: SiteContentRow, en: string, km: string) => void }) {
+  const { t } = useLang();
   const [en, setEn] = useState(row.value_en ?? '');
   const [km, setKm] = useState(row.value_km ?? '');
   const [dirty, setDirty] = useState(false);
@@ -1295,7 +1371,7 @@ function ContentRowEditor({ row, saving, onSave }: { row: SiteContentRow; saving
           className="btn-primary text-sm"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          Save
+          {t('common.save')}
         </button>
       </div>
     </div>
@@ -1303,7 +1379,7 @@ function ContentRowEditor({ row, saving, onSave }: { row: SiteContentRow; saving
 }
 
 function TestimonialModal({ testimonial, onClose, onSave }: { testimonial: Testimonial | null; onClose: () => void; onSave: (tm: Testimonial) => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [form, setForm] = useState({
     name: testimonial?.name ?? '',
     role: testimonial?.role ?? '',
@@ -1346,7 +1422,12 @@ function TestimonialModal({ testimonial, onClose, onSave }: { testimonial: Testi
           <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input" />
         </Field>
         <Field label={t('admin.testimonialRole')}>
-          <input value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="input" placeholder="Computer Science Student" />
+          <input
+            value={form.role}
+            onChange={(e) => setForm({ ...form, role: e.target.value })}
+            className="input"
+            placeholder={lang === 'km' ? 'និស្សិតវិទ្យាសាស្ត្រកុំព្យូទ័រ' : 'Computer Science Student'}
+          />
         </Field>
         <Field label={t('admin.testimonialAvatar')}>
           <input value={form.avatar_url} onChange={(e) => setForm({ ...form, avatar_url: e.target.value })} className="input" placeholder="https://..." />
@@ -1370,13 +1451,14 @@ function TestimonialModal({ testimonial, onClose, onSave }: { testimonial: Testi
 }
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { lang } = useLang();
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-fade-in">
       <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative glass-strong rounded-2xl shadow-glass w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto animate-fade-in-up">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold">{title}</h3>
-          <button onClick={onClose} className="btn-ghost !p-1.5" aria-label="Close">
+          <button onClick={onClose} className="btn-ghost !p-1.5" aria-label={lang === 'km' ? 'បិទ' : 'Close'}>
             <X className="w-5 h-5" />
           </button>
         </div>

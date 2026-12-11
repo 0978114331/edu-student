@@ -3,6 +3,7 @@ import { Star, Heart, Lock, ArrowRight } from 'lucide-react';
 import type { AITool } from '@/lib/supabase';
 import { getToolIcon } from '@/data/catalog';
 import { useLang } from '@/context/LanguageContext';
+import { translateTool } from '@/lib/i18nCatalog';
 
 interface ToolCardProps {
   tool: AITool;
@@ -13,6 +14,8 @@ interface ToolCardProps {
 export default function ToolCard({ tool, isFavorite, onToggleFavorite }: ToolCardProps) {
   const { t, lang } = useLang();
   const Icon = getToolIcon(tool.icon);
+  const tr = translateTool(tool, lang);
+
   return (
     <div className="card p-5 flex flex-col gap-3 group hover:border-brand-300 dark:hover:border-brand-700 transition">
       <div className="flex items-start justify-between">
@@ -30,7 +33,7 @@ export default function ToolCard({ tool, isFavorite, onToggleFavorite }: ToolCar
               type="button"
               onClick={() => onToggleFavorite(tool.id)}
               className="grid place-items-center w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              aria-label={lang === 'km' ? `ចូលចិត្ត ${tool.name}` : `Favorite ${tool.name}`}
+              aria-label={lang === 'km' ? `ចូលចិត្ត ${tr.name}` : `Favorite ${tr.name}`}
             >
               <Heart
                 className={`w-4 h-4 ${
@@ -43,9 +46,9 @@ export default function ToolCard({ tool, isFavorite, onToggleFavorite }: ToolCar
       </div>
 
       <div>
-        <h3 className="font-bold text-base text-slate-900 dark:text-white">{tool.name}</h3>
+        <h3 className="font-bold text-base text-slate-900 dark:text-white">{tr.name}</h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2 mt-1">
-          {tool.description}
+          {tr.description}
         </p>
       </div>
 
@@ -58,7 +61,7 @@ export default function ToolCard({ tool, isFavorite, onToggleFavorite }: ToolCar
           <span className="text-slate-400 text-xs">({tool.reviews_count})</span>
         </div>
         <span className="font-medium">
-          {tool.category} · KH / EN
+          {tr.category} · {lang === 'km' ? 'ខ្មែរ / អង់គ្លេស' : 'KH / EN'}
         </span>
       </div>
 

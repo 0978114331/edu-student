@@ -11,7 +11,7 @@ const SOCIALS = [
 ];
 
 export default function Footer() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
 
   const footerLinks = [
     {
@@ -48,14 +48,11 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
           <div className="col-span-2">
             <Link to="/" className="inline-flex items-center gap-2.5 font-extrabold text-lg">
-              <span className="flex items-center justify-center w-10 h-10 rounded-xl overflow-hidden shadow-md">
-                <img
-                  src="https://i.ibb.co/n8sHRYgL/c27be6ea-8cd8-4d42-82c5-7d46549d0957.png"
-                  alt="EDU Logo"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain"
-                />
-              </span>
+              <img
+                src="/assets/aistudio/c27be6ea-8cd8-4d42-82c5-7d46549d0957_0d84879e.png"
+                alt={lang === 'km' ? 'និមិត្តសញ្ញា EDU' : 'EDU Logo'}
+                className="w-10 h-10 object-contain shrink-0"
+              />
               <span className="bg-gradient-to-r from-brand-600 to-accent-600 bg-clip-text text-transparent">
                 EDU
               </span>

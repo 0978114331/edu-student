@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Brain, Mail, Lock, User, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { Mail, Lock, User, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
 
@@ -10,7 +10,7 @@ interface AuthShellProps {
 
 export default function AuthPage({ mode }: AuthShellProps) {
   const { signIn, signUp, signInWithGoogle, resetPassword } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -73,8 +73,8 @@ export default function AuthPage({ mode }: AuthShellProps) {
         <div className="hidden lg:block">
           <Link to="/" className="flex items-center gap-2 font-extrabold text-xl mb-6">
             <img
-              src="https://i.ibb.co/n8sHRYgL/c27be6ea-8cd8-4d42-82c5-7d46549d0957.png"
-              alt="EDU Logo"
+              src="/assets/aistudio/c27be6ea-8cd8-4d42-82c5-7d46549d0957_0d84879e.png"
+              alt={lang === 'km' ? 'និមិត្តសញ្ញា EDU' : 'EDU Logo'}
               className="w-10 h-10 object-contain"
             />
             <span className="bg-gradient-to-r from-brand-600 to-accent-600 bg-clip-text text-transparent">
@@ -102,9 +102,11 @@ export default function AuthPage({ mode }: AuthShellProps) {
         {/* Right: form */}
         <div className="card p-8">
           <div className="lg:hidden flex items-center gap-2 font-extrabold text-xl mb-6">
-            <span className="grid place-items-center w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-accent-500 text-white">
-              <Brain className="w-5 h-5" />
-            </span>
+            <img
+              src="/assets/aistudio/c27be6ea-8cd8-4d42-82c5-7d46549d0957_0d84879e.png"
+              alt={lang === 'km' ? 'និមិត្តសញ្ញា EDU' : 'EDU Logo'}
+              className="w-10 h-10 object-contain"
+            />
             <span className="bg-gradient-to-r from-brand-600 to-accent-600 bg-clip-text text-transparent">EDU</span>
           </div>
 

@@ -23,6 +23,7 @@ import UserAvatar from '@/components/UserAvatar';
 import { PWAInstallButton } from '@/components/PWAControls';
 import { getEmailDisplayName } from '@/lib/userAvatar';
 import { isAdminRole, isTeacherOrAdmin } from '@/lib/rbac';
+import { translateRoleLabel } from '@/lib/i18nCatalog';
 
 export default function Navbar() {
   const { pathname } = useLocation();
@@ -92,13 +93,11 @@ export default function Navbar() {
     >
       <nav className="section flex items-center justify-between gap-2 sm:gap-4 h-14 md:h-16">
         <Link to="/" className="flex items-center gap-2 font-extrabold text-lg whitespace-nowrap shrink-0">
-          <span className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-xl overflow-hidden shadow-md bg-brand-50 dark:bg-brand-950/50">
-            <img
-              src="/pwa-192x192.png"
-              alt="EDU Logo"
-              className="w-full h-full object-cover"
-            />
-          </span>
+          <img
+            src="/assets/aistudio/c27be6ea-8cd8-4d42-82c5-7d46549d0957_0d84879e.png"
+            alt={isKm ? 'និមិត្តសញ្ញា EDU' : 'EDU Logo'}
+            className="w-9 h-9 md:w-10 md:h-10 object-contain shrink-0"
+          />
           <span className="bg-gradient-to-r from-brand-600 to-accent-600 bg-clip-text text-transparent tracking-tight">
             EDU
           </span>
@@ -265,12 +264,12 @@ export default function Navbar() {
                         </div>
                       )}
                       <div className="text-[11px] font-medium text-brand-600 dark:text-brand-400 mt-0.5">
-                        {profile?.plan === 'pro' ? 'Pro Member' : 'Free Plan'}
-                        {profile?.role === 'admin'
-                          ? ' · Admin'
-                          : profile?.role === 'teacher'
-                            ? ' · Teacher'
-                            : ' · Student'}
+                        {profile?.plan === 'pro'
+                          ? t('dashboard.proMember')
+                          : isKm
+                            ? 'ផែនការឥតគិតថ្លៃ'
+                            : 'Free Plan'}
+                        {` · ${translateRoleLabel(profile?.role, lang)}`}
                       </div>
                     </div>
                   </div>

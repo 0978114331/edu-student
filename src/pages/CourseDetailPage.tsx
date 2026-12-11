@@ -20,6 +20,7 @@ import { computeCourseProgress, gradeQuiz } from '@/lib/lmsEngine';
 import { checkCourseAccess } from '@/lib/rbac';
 import FormattedMessage from '@/components/FormattedMessage';
 import { exportMarkdownAsPdf } from '@/lib/pdfExport';
+import { translateCourseLevel, translateLessonType } from '@/lib/i18nCatalog';
 
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -154,7 +155,7 @@ export default function CourseDetailPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <div className="text-xs font-semibold text-brand-600 dark:text-brand-400">
-                {course.level} · {course.teacherName} · {course.isPremium ? t('common.pro') : t('common.free')}
+                {translateCourseLevel(course.level, lang)} · {course.teacherName} · {course.isPremium ? t('common.pro') : t('common.free')}
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">
                 {isKm ? course.titleKm : course.titleEn}
@@ -263,7 +264,7 @@ export default function CourseDetailPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                        {lesson.order}. {lesson.type} · {lesson.durationMinutes} min
+                        {lesson.order}. {translateLessonType(lesson.type, lang)} · {lesson.durationMinutes} {isKm ? 'នាទី' : 'min'}
                       </div>
                       <div className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                         {isKm ? lesson.titleKm : lesson.titleEn}
@@ -281,7 +282,7 @@ export default function CourseDetailPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
                     <div>
                       <div className="text-xs font-bold uppercase text-brand-600 dark:text-brand-400">
-                        {currentLesson.type} · {currentLesson.durationMinutes} min
+                        {translateLessonType(currentLesson.type, lang)} · {currentLesson.durationMinutes} {isKm ? 'នាទី' : 'min'}
                       </div>
                       <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">
                         {isKm ? currentLesson.titleKm : currentLesson.titleEn}
@@ -563,7 +564,7 @@ export default function CourseDetailPage() {
                       <span className="font-bold text-brand-600 dark:text-brand-400">
                         {t('courses.assignments')}
                       </span>
-                      <span>Due: {assign.dueDate}</span>
+                      <span>{isKm ? 'កាលបរិច្ឆេទផុតកំណត់៖' : 'Due:'} {assign.dueDate}</span>
                     </div>
                     <h3 className="text-lg font-extrabold mt-1">
                       {isKm ? assign.titleKm : assign.titleEn}
@@ -621,7 +622,7 @@ export default function CourseDetailPage() {
                             <p className="text-slate-600 dark:text-slate-300 mt-1">{sub.answerText}</p>
                             {sub.feedback && (
                               <p className="text-accent-700 dark:text-accent-300 font-medium mt-1">
-                                Teacher Feedback: {sub.feedback}
+                                {isKm ? 'មតិយោបល់របស់គ្រូ៖' : 'Teacher Feedback:'} {sub.feedback}
                               </p>
                             )}
                           </div>

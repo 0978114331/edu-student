@@ -20,6 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
 import { useEducation } from '@/context/EducationContext';
 import { exportMarkdownAsPdf } from '@/lib/pdfExport';
+import { translateResource } from '@/lib/i18nCatalog';
 
 const TYPE_ICON: Record<string, typeof BookOpen> = {
   course: BookOpen,
@@ -76,6 +77,7 @@ export default function ResourceDetailPage() {
   }
 
   const Icon = TYPE_ICON[resource.type] ?? BookOpen;
+  const tr = translateResource(resource, lang);
   const isPro = profile?.plan === 'pro' || profile?.role === 'admin' || profile?.role === 'teacher';
   const canAccess = !resource.is_premium || isPro;
   const hasContent = !!resource.content_url;
@@ -86,18 +88,24 @@ export default function ResourceDetailPage() {
   async function handleExportGuide() {
     if (!resource) return;
     const md = [
-      `# ${resource.name}`,
-      `Category: ${resource.category ?? 'General'} | Type: ${resource.type}`,
+      `# ${tr.name}`,
+      `${lang === 'km' ? 'ប្រភេទ' : 'Category'}: ${tr.category || (lang === 'km' ? 'ទូទៅ' : 'General')} | ${tr.type}`,
       '',
-      '## Overview',
-      resource.description ?? '',
+      `## ${lang === 'km' ? 'ទិដ្ឋភាពទូទៅ' : 'Overview'}`,
+      tr.description,
       '',
-      '## Key Study Checklist',
-      '- Review foundational concepts and definitions step by step.',
-      '- Practice active recall using EDU AI Quiz Generator or Flashcards.',
-      '- Ask the EDU AI Tutor for extra worked examples if anything is unclear.',
+      `## ${lang === 'km' ? 'បញ្ជីត្រួតពិនិត្យការសិក្សា' : 'Key Study Checklist'}`,
+      lang === 'km'
+        ? '- រំលឹកគោលគំនិតសំខាន់ៗ និងនិយមន័យតាមជំហាន។'
+        : '- Review foundational concepts and definitions step by step.',
+      lang === 'km'
+        ? '- អនុវត្តលំហាត់ដោយប្រើ EDU AI Quiz Generator ឬ Flashcards។'
+        : '- Practice active recall using EDU AI Quiz Generator or Flashcards.',
+      lang === 'km'
+        ? '- សួរ EDU AI Tutor ដើម្បីទទួលបានឧទាហរណ៍បន្ថែមប្រសិនបើមានចម្ងល់។'
+        : '- Ask the EDU AI Tutor for extra worked examples if anything is unclear.',
     ].join('\n');
-    await exportMarkdownAsPdf(resource.name, md);
+    await exportMarkdownAsPdf(tr.name, md);
   }
 
   return (
@@ -115,7 +123,7 @@ export default function ResourceDetailPage() {
               <div className="relative h-48 overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <img
                   src={coverSrc}
-                  alt={resource.name}
+                  alt={tr.name}
                   onError={() => {
                     if (!imgFailed) setImgFailed(true);
                   }}
@@ -134,11 +142,11 @@ export default function ResourceDetailPage() {
               <div className="p-5 space-y-3">
                 <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                   <Icon className="w-4 h-4" />
-                  <span className="capitalize">{resource.type}</span>
-                  {resource.category && (
+                  <span className="capitalize">{tr.type}</span>
+                  {tr.category && (
                     <>
                       <span>·</span>
-                      <span>{resource.category}</span>
+                      <span>{tr.category}</span>
                     </>
                   )}
                 </div>
@@ -173,9 +181,9 @@ export default function ResourceDetailPage() {
           {/* Right: content */}
           <div className="lg:col-span-2">
             <div className="card p-6">
-              <h1 className="text-2xl font-extrabold">{resource.name}</h1>
+              <h1 className="text-2xl font-extrabold">{tr.name}</h1>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
-                {resource.description}
+                {tr.description}
               </p>
 
               <div className="mt-6 flex flex-wrap gap-3">

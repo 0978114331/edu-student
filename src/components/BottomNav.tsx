@@ -29,6 +29,7 @@ import UserAvatar from '@/components/UserAvatar';
 import { PWAInstallButton } from '@/components/PWAControls';
 import { getEmailDisplayName } from '@/lib/userAvatar';
 import { isAdminRole, isTeacherOrAdmin } from '@/lib/rbac';
+import { translateRoleLabel } from '@/lib/i18nCatalog';
 
 export default function BottomNav() {
   const { pathname } = useLocation();
@@ -71,7 +72,7 @@ export default function BottomNav() {
     <>
       {/* Mobile App Bottom Dock matching iPhone reference */}
       <nav
-        aria-label="Bottom Navigation"
+        aria-label={lang === 'km' ? 'របាររុករកខាងក្រោម' : 'Bottom Navigation'}
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 shadow-[0_-8px_28px_rgba(15,23,42,0.08)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
       >
         <div className="grid grid-cols-5 items-center h-16 px-1">
@@ -139,7 +140,7 @@ export default function BottomNav() {
         <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
           <button
             type="button"
-            aria-label="Close menu"
+            aria-label={lang === 'km' ? 'បិទម៉ឺនុយ' : 'Close menu'}
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 bg-slate-950/55"
           />
@@ -158,7 +159,7 @@ export default function BottomNav() {
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close"
+                aria-label={lang === 'km' ? 'បិទ' : 'Close'}
                 className="min-w-[40px] min-h-[40px] grid place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X className="w-5 h-5" />
@@ -185,12 +186,12 @@ export default function BottomNav() {
                       </div>
                     )}
                     <div className="text-[11px] font-medium text-brand-600 dark:text-brand-400 mt-0.5">
-                      {profile?.plan === 'pro' ? 'Pro Member' : 'Free Plan'}
-                      {profile?.role === 'admin'
-                        ? ' · Admin'
-                        : profile?.role === 'teacher'
-                          ? ' · Teacher'
-                          : ' · Student'}
+                      {profile?.plan === 'pro'
+                        ? t('dashboard.proMember')
+                        : lang === 'km'
+                          ? 'ផែនការឥតគិតថ្លៃ'
+                          : 'Free Plan'}
+                      {` · ${translateRoleLabel(profile?.role, lang)}`}
                     </div>
                   </div>
                 </div>
@@ -325,7 +326,13 @@ export default function BottomNav() {
                 className="btn-outline !py-2.5 text-xs"
               >
                 {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+                {theme === 'light'
+                  ? lang === 'km'
+                    ? 'ម៉ូដងងឹត'
+                    : 'Dark Mode'
+                  : lang === 'km'
+                    ? 'ម៉ូដភ្លឺ'
+                    : 'Light Mode'}
               </button>
             </div>
           </div>

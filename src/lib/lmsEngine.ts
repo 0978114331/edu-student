@@ -111,6 +111,7 @@ export interface CommunityComment {
   authorName: string;
   authorRole: 'user' | 'teacher' | 'admin';
   content: string;
+  contentKm?: string;
   createdAt: string;
 }
 
@@ -122,7 +123,9 @@ export interface CommunityPost {
   type: 'question' | 'knowledge' | 'resource';
   subject: SubjectSlug | 'general';
   title: string;
+  titleKm?: string;
   content: string;
+  contentKm?: string;
   likes: string[];
   savedBy: string[];
   comments: CommunityComment[];
@@ -339,7 +342,9 @@ export function filterCommunityPosts(
     if (!q) return true;
     return (
       post.title.toLowerCase().includes(q) ||
+      (post.titleKm ?? '').toLowerCase().includes(q) ||
       post.content.toLowerCase().includes(q) ||
+      (post.contentKm ?? '').toLowerCase().includes(q) ||
       post.authorName.toLowerCase().includes(q)
     );
   });

@@ -495,7 +495,10 @@ export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     type: 'question',
     subject: 'math',
     title: 'How to remember Quadratic Discriminant cases quickly?',
+    titleKm: 'វិធីចងចាំសញ្ញារបស់ឌែលតា (Δ) ក្នុងសមីការដឺក្រេទី២',
     content:
+      'What is an easy way to remember the sign cases of Δ (Δ > 0, Δ = 0, Δ < 0) without mixing them up during an exam?',
+    contentKm:
       'តើមានវិធីចងចាំសញ្ញារបស់ Δ (Δ > 0, Δ = 0, Δ < 0) ឱ្យងាយស្រួល និងមិនច្រឡំពេលប្រឡងដែរឬទេ?',
     likes: ['user-teacher-1'],
     savedBy: [],
@@ -506,6 +509,8 @@ export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
         authorName: 'Mr. Khouv Chvea',
         authorRole: 'teacher',
         content:
+          'Think simply: Δ > 0 (positive = 2 distinct roots), Δ = 0 (zero = 1 repeated root), Δ < 0 (negative = no real roots). Try asking AI Math Solver for extra worked examples!',
+        contentKm:
           'គិតងាយៗ៖ Δ > 0 (បូក = មាន ២ ឫស), Δ = 0 (ស្មើសូន្យ = មាន ១ ឫសឌុប), Δ < 0 (ដក = គ្មានឫសពិត)។ អាចសាកល្បងសួរ AI Math Solver ឱ្យគូរឧទាហរណ៍បន្ថែមបាន!',
         createdAt: '2026-12-10T06:30:00.000Z',
       },
@@ -522,8 +527,11 @@ export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     type: 'knowledge',
     subject: 'cs',
     title: '5 Python Habits Every First-Year Student Should Practice',
+    titleKm: 'ទម្លាប់សរសេរកូដ Python ទាំង ៥ សម្រាប់និស្សិតឆ្នាំទី១',
     content:
       '1) Name variables clearly, 2) Break big problems into small functions, 3) Test edge cases, 4) Read error tracebacks carefully, 5) Use EDU AI Programming Assistant to understand WHY code fails.',
+    contentKm:
+      '១) ដាក់ឈ្មោះអថេរឱ្យមានន័យច្បាស់ ២) បំបែកបញ្ហាធំជាអនុគមន៍តូចៗ ៣) សាកល្បងករណីពិសេស ៤) អានសារ Error ឱ្យយល់មូលហេតុ ៥) ប្រើ EDU AI Programming Assistant ដើម្បីរៀនយល់ពីកំហុសកូដ។',
     likes: ['user-student-1', 'user-admin-1'],
     savedBy: ['user-student-1'],
     comments: [],
@@ -539,7 +547,10 @@ export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     type: 'resource',
     subject: 'english',
     title: 'Free IELTS & Scholarship Essay Linking Phrases',
+    titleKm: 'ឃ្លាតភ្ជាប់ប្រយោគភាសាអង់គ្លេសសម្រាប់ Essay និងអាហារូបករណ៍',
     content:
+      'Great English essay connectors to boost coherence: Furthermore, In contrast, Consequently, From an educational perspective — test your paragraphs in AI Grammar Checker.',
+    contentKm:
       'ចែករំលែកពាក្យតភ្ជាប់ប្រយោគភាសាអង់គ្លេសល្អៗ៖ Furthermore, In contrast, Consequently, From an educational perspective — ប្រើក្នុង AI Grammar Checker ដើម្បីត្រួតពិនិត្យលំហូរប្រយោគ។',
     likes: [],
     savedBy: [],

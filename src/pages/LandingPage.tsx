@@ -36,6 +36,13 @@ import UserAvatar from '@/components/UserAvatar';
 import { TESTIMONIALS as FALLBACK_CREATORS } from '@/data/catalog';
 import { SUBJECTS } from '@/data/lmsCatalog';
 import { computeCourseProgress } from '@/lib/lmsEngine';
+import {
+  translateCommunityPost,
+  translateCourseLevel,
+  translateCreator,
+  translatePostType,
+  translateSubjectSlug,
+} from '@/lib/i18nCatalog';
 import { supabase, type Testimonial, type SiteStats } from '@/lib/supabase';
 import { useLang } from '@/context/LanguageContext';
 import { useSiteContent } from '@/context/SiteContentContext';
@@ -127,7 +134,8 @@ export default function LandingPage() {
 
   const quickTools = [
     {
-      title: 'AI Tutor',
+      titleEn: 'AI Tutor',
+      titleKm: 'ជំនួយការ AI Tutor',
       descEn: 'Ask questions & get clear lessons',
       descKm: 'សួរចម្លើយ និងពន្យល់មេរៀន',
       icon: Bot,
@@ -135,7 +143,8 @@ export default function LandingPage() {
       to: '/assistant',
     },
     {
-      title: 'Programming',
+      titleEn: 'Programming',
+      titleKm: 'សរសេរកូដ',
       descEn: 'Learn coding step by step',
       descKm: 'រៀន Coding ជាជំហានៗ',
       icon: Code2,
@@ -143,15 +152,17 @@ export default function LandingPage() {
       to: '/tools/ai-programming',
     },
     {
-      title: 'English',
+      titleEn: 'English',
+      titleKm: 'ភាសាអង់គ្លេស',
       descEn: 'Grammar & Vocabulary tutor',
-      descKm: 'Grammar & Vocabulary',
+      descKm: 'វេយ្យាករណ៍ និងវាក្យសព្ទអង់គ្លេស',
       icon: Languages,
       tone: 'bg-accent-50 text-accent-600 dark:bg-accent-950/50 dark:text-accent-400',
-      to: '/tools/ai-english-tutor',
+      to: '/tools/ai-grammar-checker',
     },
     {
-      title: 'Math Solver',
+      titleEn: 'Math Solver',
+      titleKm: 'ដោះស្រាយគណិត',
       descEn: 'Solve & explain equations',
       descKm: 'ដោះស្រាយលំហាត់ និងពន្យល់',
       icon: Calculator,
@@ -159,17 +170,19 @@ export default function LandingPage() {
       to: '/tools/ai-math-solver',
     },
     {
-      title: 'Study Assistant',
+      titleEn: 'Study Assistant',
+      titleKm: 'ជំនួយការសិក្សា',
       descEn: 'Summarize PDF & study notes',
-      descKm: 'សង្ខេប PDF និង Notes',
+      descKm: 'សង្ខេប PDF និងកំណត់ត្រា',
       icon: FileText,
       tone: 'bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400',
       to: '/tools/ai-doc-summarizer',
     },
     {
-      title: 'Learning Paths',
+      titleEn: 'Learning Paths',
+      titleKm: 'ផ្លូវមេរៀន',
       descEn: 'Follow guided study courses',
-      descKm: 'រៀនតាមផ្លូវមេរៀនច្បាស់',
+      descKm: 'រៀនតាមផ្លូវមេរៀនច្បាស់លាស់',
       icon: Compass,
       tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400',
       to: '/courses',
@@ -252,13 +265,13 @@ export default function LandingPage() {
                   : `Hi ${profile.full_name.split(' ')[0]}! 👋`
                 : t('mobile.greeting')}
             </p>
-            <h1 className="text-lg font-extrabold text-ink dark:text-white leading-snug mt-0.5">
+            <h1 className="text-lg font-extrabold text-slate-900 dark:text-white leading-snug mt-0.5">
               {t('mobile.question')}
             </h1>
           </div>
           <img
             src={heroStudentsImg}
-            alt="Students studying"
+            alt={isKm ? 'សិស្សកំពុងសិក្សា' : 'Students studying'}
             className="absolute right-0 top-0 h-full w-24 object-cover opacity-25 dark:opacity-20 pointer-events-none"
           />
         </div>
@@ -300,7 +313,7 @@ export default function LandingPage() {
           <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white/15 shrink-0 border border-white/25 shadow-md">
             <img
               src={mascotAiTutorImg}
-              alt="EDU AI Tutor Mascot"
+              alt={isKm ? 'រូបតំណាង AI Tutor របស់ EDU' : 'EDU AI Tutor Mascot'}
               className="w-full h-full object-cover"
             />
           </div>
@@ -339,7 +352,7 @@ export default function LandingPage() {
               <p className="text-xs font-bold tracking-wider uppercase text-brand-600 dark:text-brand-400 mb-2">
                 {c('hero', 'badge', t('hero.slogan'))}
               </p>
-              <h1 className="text-4xl xl:text-5xl font-extrabold tracking-tight text-ink dark:text-white leading-[1.15]">
+              <h1 className="text-4xl xl:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
                 {c('hero', 'title', t('hero.title'))}{' '}
                 <span className="text-brand-600 dark:text-brand-400">
                   {c('hero', 'title.highlight', t('hero.title.highlight'))}
@@ -396,14 +409,14 @@ export default function LandingPage() {
               <div className="relative rounded-3xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900">
                 <img
                   src={heroStudentsImg}
-                  alt="EDU Students learning together"
+                  alt={isKm ? 'សិស្ស EDU កំពុងរៀនជាមួយគ្នា' : 'EDU Students learning together'}
                   className="w-full aspect-[16/10] object-cover"
                 />
                 <div className="p-4 bg-white/95 dark:bg-slate-900/95 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <img
                       src={mascotAiTutorImg}
-                      alt="EDU AI Tutor"
+                      alt={isKm ? 'AI Tutor របស់ EDU' : 'EDU AI Tutor'}
                       className="w-10 h-10 rounded-xl object-cover shrink-0"
                     />
                     <div>
@@ -429,7 +442,7 @@ export default function LandingPage() {
               const Icon = item.icon;
               return (
                 <Link
-                  key={item.title}
+                  key={item.titleEn}
                   to={item.to}
                   className="card p-4 text-center flex flex-col items-center hover:border-brand-400 transition group"
                 >
@@ -437,7 +450,7 @@ export default function LandingPage() {
                     <Icon className="w-5 h-5" />
                   </div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {item.title}
+                    {isKm ? item.titleKm : item.titleEn}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
                     {isKm ? item.descKm : item.descEn}
@@ -588,7 +601,7 @@ export default function LandingPage() {
                 )}
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="text-xs font-semibold text-brand-600 dark:text-brand-400">
-                    {course.level} · {course.lessons.length} {t('courses.lessonsCount')} · {course.isPremium ? t('common.pro') : t('common.free')}
+                    {translateCourseLevel(course.level, lang)} · {course.lessons.length} {t('courses.lessonsCount')} · {course.isPremium ? t('common.pro') : t('common.free')}
                   </div>
                   <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mt-1 line-clamp-1">
                     {isKm ? course.titleKm : course.titleEn}
@@ -628,30 +641,33 @@ export default function LandingPage() {
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {activeCommunityPosts.map((post) => (
-            <Link key={post.id} to="/community" className="card p-5 flex flex-col">
-              <div className="text-xs font-semibold text-brand-600 dark:text-brand-400 uppercase tracking-wide">
-                {post.type} · {post.subject}
-              </div>
-              <h3 className="font-bold text-base mt-1.5 line-clamp-2 text-slate-900 dark:text-slate-100">
-                {post.title}
-              </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 line-clamp-2 flex-1">
-                {post.content}
-              </p>
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-                <span className="font-medium">{post.authorName}</span>
-                <span className="flex items-center gap-3 tabular-nums">
-                  <span className="inline-flex items-center gap-1">
-                    <Heart className="w-3.5 h-3.5 text-rose-500" /> {post.likes.length}
+          {activeCommunityPosts.map((post) => {
+            const trPost = translateCommunityPost(post, lang);
+            return (
+              <Link key={post.id} to="/community" className="card p-5 flex flex-col">
+                <div className="text-xs font-semibold text-brand-600 dark:text-brand-400 uppercase tracking-wide">
+                  {translatePostType(post.type, lang)} · {translateSubjectSlug(post.subject, lang)}
+                </div>
+                <h3 className="font-bold text-base mt-1.5 line-clamp-2 text-slate-900 dark:text-slate-100">
+                  {trPost.title}
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 line-clamp-2 flex-1">
+                  {trPost.content}
+                </p>
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                  <span className="font-medium">{post.authorName}</span>
+                  <span className="flex items-center gap-3 tabular-nums">
+                    <span className="inline-flex items-center gap-1">
+                      <Heart className="w-3.5 h-3.5 text-rose-500" /> {post.likes.length}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <MessageSquare className="w-3.5 h-3.5 text-brand-500" /> {post.comments.length}
+                    </span>
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <MessageSquare className="w-3.5 h-3.5 text-brand-500" /> {post.comments.length}
-                  </span>
-                </span>
-              </div>
-            </Link>
-          ))}
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -683,7 +699,7 @@ export default function LandingPage() {
         <div className="text-center max-w-2xl mx-auto mb-10">
           <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-brand-600 dark:text-brand-400 mb-2">
             <Code2 className="w-4 h-4" />
-            <span>EDU Web App</span>
+            <span>{isKm ? 'កម្មវិធី EDU Web App' : 'EDU Web App'}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold">{t('section.creators')}</h2>
           <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2">
@@ -692,36 +708,39 @@ export default function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {creators.map((member, idx) => (
-            <article
-              key={member.id ?? `${member.name}-${idx}`}
-              className="group relative rounded-2xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft hover:shadow-glass hover:-translate-y-1 transition-all duration-300 flex flex-col"
-            >
-              <div className="flex items-center gap-4">
-                <UserAvatar
-                  fullName={member.name}
-                  profileAvatarUrl={member.avatar_url || undefined}
-                  size="lg"
-                  className="!w-16 !h-16 !rounded-2xl ring-2 ring-brand-500/20"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">
-                    0{idx + 1} · Core Creator
+          {creators.map((member, idx) => {
+            const trMember = translateCreator(member, lang);
+            return (
+              <article
+                key={member.id ?? `${member.name}-${idx}`}
+                className="group relative rounded-2xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft hover:shadow-glass hover:-translate-y-1 transition-all duration-300 flex flex-col"
+              >
+                <div className="flex items-center gap-4">
+                  <UserAvatar
+                    fullName={member.name}
+                    profileAvatarUrl={member.avatar_url || undefined}
+                    size="lg"
+                    className="!w-16 !h-16 !rounded-2xl ring-2 ring-brand-500/20"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                      0{idx + 1} · {isKm ? 'អ្នកបង្កើតស្នូល' : 'Core Creator'}
+                    </div>
+                    <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                      {member.name}
+                    </h3>
+                    <p className="text-xs font-medium text-brand-600 dark:text-brand-400 truncate">
+                      {trMember.role}
+                    </p>
                   </div>
-                  <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100 truncate mt-0.5">
-                    {member.name}
-                  </h3>
-                  <p className="text-xs font-medium text-brand-600 dark:text-brand-400 truncate">
-                    {member.role || 'Developer'}
-                  </p>
                 </div>
-              </div>
 
-              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-600 dark:text-slate-300 leading-relaxed flex-1">
-                {member.text}
-              </div>
-            </article>
-          ))}
+                <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-600 dark:text-slate-300 leading-relaxed flex-1">
+                  {trMember.text}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
@@ -736,7 +755,7 @@ export default function LandingPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto mt-8">
               <PlanCard name={t('pricing.guest')} price="$0" features={t('pricing.guestFeatures').split(', ')} />
               <PlanCard name={t('pricing.free')} price="$0" features={t('pricing.freeFeatures').split(', ')} highlighted />
-              <PlanCard name={t('pricing.pro')} price="$9/mo" features={t('pricing.proFeatures').split(', ')} />
+              <PlanCard name={t('pricing.pro')} price={isKm ? '$9/ខែ' : '$9/mo'} features={t('pricing.proFeatures').split(', ')} />
             </div>
             <Link to="/pricing" className="btn-primary mt-8">
               {t('pricing.title')} <ArrowRight className="w-4 h-4" />

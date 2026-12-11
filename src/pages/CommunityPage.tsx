@@ -17,6 +17,13 @@ import { canModeratePost, isAdminRole } from '@/lib/rbac';
 import { useEducation } from '@/context/EducationContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
+import {
+  translateCommunityComment,
+  translateCommunityPost,
+  translatePostType,
+  translateRoleLabel,
+  translateSubjectSlug,
+} from '@/lib/i18nCatalog';
 
 export default function CommunityPage() {
   const { lang, t } = useLang();
@@ -133,7 +140,7 @@ export default function CommunityPage() {
                 type="button"
                 onClick={() => setShowComposer(false)}
                 className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                aria-label="Close composer"
+                aria-label={isKm ? 'បិទប្រអប់សរសេរ' : 'Close composer'}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -145,7 +152,7 @@ export default function CommunityPage() {
                   setPostType(e.target.value as 'question' | 'knowledge' | 'resource')
                 }
                 className="input"
-                aria-label="Post type"
+                aria-label={isKm ? 'ប្រភេទអត្ថបទ' : 'Post type'}
               >
                 <option value="question">{isKm ? 'សំណួរ (Question)' : 'Question'}</option>
                 <option value="knowledge">{isKm ? 'ចំណេះដឹង (Study Tip)' : 'Knowledge & Tips'}</option>
@@ -155,7 +162,7 @@ export default function CommunityPage() {
                 value={subject}
                 onChange={(e) => setSubject(e.target.value as SubjectSlug | 'general')}
                 className="input"
-                aria-label="Subject"
+                aria-label={isKm ? 'មុខវិជ្ជា' : 'Subject'}
               >
                 <option value="general">{isKm ? 'ទូទៅ' : 'General'}</option>
                 {SUBJECTS.map((s) => (
@@ -241,6 +248,7 @@ export default function CommunityPage() {
             visiblePosts.map((post) => {
               const liked = post.likes.includes(currentUserId);
               const saved = post.savedBy.includes(currentUserId);
+              const trPost = translateCommunityPost(post, lang);
               const canDelete = canModeratePost({
                 userId: currentUserId,
                 role: profile?.role,
@@ -273,12 +281,8 @@ export default function CommunityPage() {
                             {post.authorName}
                           </span>
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {post.authorRole === 'teacher'
-                              ? 'Teacher'
-                              : post.authorRole === 'admin'
-                                ? 'Admin'
-                                : 'Student'}{' '}
-                            · {post.subject} · {new Date(post.createdAt).toLocaleDateString()}
+                            {translateRoleLabel(post.authorRole, lang)}{' '}
+                            · {translateSubjectSlug(post.subject, lang)} · {new Date(post.createdAt).toLocaleDateString()}
                           </span>
                         </span>
                       </button>
@@ -286,14 +290,14 @@ export default function CommunityPage() {
 
                     <div className="flex items-center gap-1">
                       <span className="text-[11px] font-bold uppercase text-brand-600 dark:text-brand-400">
-                        {post.type}
-                        {post.status === 'hidden' ? ' · Hidden' : ''}
+                        {translatePostType(post.type, lang)}
+                        {post.status === 'hidden' ? (isKm ? ' · បានលាក់' : ' · Hidden') : ''}
                       </span>
                       {canDelete && (
                         <button
                           type="button"
                           onClick={() => deletePost(post.id)}
-                          aria-label="Delete post"
+                          aria-label={isKm ? 'លុបអត្ថបទ' : 'Delete post'}
                           className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -303,10 +307,10 @@ export default function CommunityPage() {
                   </div>
 
                   <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-3">
-                    {post.title}
+                    {trPost.title}
                   </h2>
                   <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 whitespace-pre-wrap leading-relaxed">
-                    {post.content}
+                    {trPost.content}
                   </p>
 
                   {/* Actions */}
@@ -359,10 +363,12 @@ export default function CommunityPage() {
                           <div className="font-bold text-slate-900 dark:text-slate-100">
                             {cmt.authorName}{' '}
                             <span className="font-normal text-slate-400">
-                              · {cmt.authorRole === 'teacher' ? 'Teacher' : 'Member'}
+                              · {translateRoleLabel(cmt.authorRole, lang)}
                             </span>
                           </div>
-                          <p className="text-slate-600 dark:text-slate-300 mt-1">{cmt.content}</p>
+                          <p className="text-slate-600 dark:text-slate-300 mt-1">
+                            {translateCommunityComment(cmt, lang)}
+                          </p>
                         </div>
                       ))}
                     </div>
@@ -398,7 +404,9 @@ export default function CommunityPage() {
             className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4"
           >
             <h3 className="text-lg font-extrabold">{t('community.report')}</h3>
-            <p className="text-xs text-slate-500 line-clamp-1">{reportingPost.title}</p>
+            <p className="text-xs text-slate-500 line-clamp-1">
+              {translateCommunityPost(reportingPost, lang).title}
+            </p>
             <textarea
               required
               rows={3}
@@ -432,11 +440,7 @@ export default function CommunityPage() {
             </div>
             <h3 className="text-lg font-extrabold">{profilePreview.name}</h3>
             <p className="text-xs font-semibold text-brand-600 uppercase mt-0.5">
-              {profilePreview.role === 'teacher'
-                ? 'EDU Teacher'
-                : profilePreview.role === 'admin'
-                  ? 'EDU Admin'
-                  : 'EDU Student'}
+              EDU · {translateRoleLabel(profilePreview.role, lang)}
             </p>
             <p className="text-xs text-slate-500 mt-2">
               {profilePreview.postsCount} {isKm ? 'អត្ថបទក្នុងសហគមន៍' : 'community posts'}

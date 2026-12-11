@@ -7,6 +7,7 @@ import { TOOL_CATEGORIES } from '@/data/catalog';
 import ToolCard from '@/components/ToolCard';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
+import { translateCategory, translateTool } from '@/lib/i18nCatalog';
 
 type SortKey = 'rating' | 'name' | 'newest';
 
@@ -53,12 +54,17 @@ export default function ToolsPage() {
   const filtered = useMemo(() => {
     if (!q) return tools;
     const lower = q.toLowerCase();
-    return tools.filter(
-      (item) =>
+    return tools.filter((item) => {
+      const km = translateTool(item, 'km');
+      return (
         item.name.toLowerCase().includes(lower) ||
         (item.description ?? '').toLowerCase().includes(lower) ||
-        item.category.toLowerCase().includes(lower)
-    );
+        item.category.toLowerCase().includes(lower) ||
+        km.name.toLowerCase().includes(lower) ||
+        km.description.toLowerCase().includes(lower) ||
+        km.category.toLowerCase().includes(lower)
+      );
+    });
   }, [tools, q]);
 
   async function toggleFavorite(toolId: string) {
@@ -138,14 +144,14 @@ export default function ToolsPage() {
               <option value="pro">{t('common.pro')}</option>
             </select>
             <select
-              aria-label="Sort tools"
+              aria-label={lang === 'km' ? 'តម្រៀបឧបករណ៍' : 'Sort tools'}
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
               className="input !w-auto"
             >
               <option value="rating">{t('tools.topRated')}</option>
               <option value="newest">{t('tools.newest')}</option>
-              <option value="name">A–Z</option>
+              <option value="name">{lang === 'km' ? 'ក–អ / A–Z' : 'A–Z'}</option>
             </select>
           </div>
         </div>
@@ -174,7 +180,7 @@ export default function ToolsPage() {
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
-              {c}
+              {translateCategory(c, lang)}
             </button>
           ))}
         </div>

@@ -5,6 +5,7 @@ import type { Resource } from '@/lib/supabase';
 import { getResourceFallbackCover } from '@/data/catalog';
 import { useLang } from '@/context/LanguageContext';
 import { useEducation } from '@/context/EducationContext';
+import { translateResource } from '@/lib/i18nCatalog';
 
 const TYPE_ICON: Record<string, typeof BookOpen> = {
   course: BookOpen,
@@ -21,6 +22,7 @@ export default function ResourceCard({ resource }: { resource: Resource }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   const Icon = TYPE_ICON[resource.type] ?? BookOpen;
+  const tr = translateResource(resource, lang);
   const fallbackSrc = getResourceFallbackCover(resource.category);
   const coverSrc = !imgFailed && resource.image_url ? resource.image_url : fallbackSrc;
   const isSaved = userProgress.savedResourceIds.includes(resource.id);
@@ -33,7 +35,7 @@ export default function ResourceCard({ resource }: { resource: Resource }) {
       <div className="relative h-40 overflow-hidden bg-slate-100 dark:bg-slate-800">
         <img
           src={coverSrc}
-          alt={resource.name}
+          alt={tr.name}
           loading="lazy"
           onError={() => {
             if (!imgFailed) setImgFailed(true);
@@ -52,7 +54,7 @@ export default function ResourceCard({ resource }: { resource: Resource }) {
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
           <span className="glass rounded-lg px-2 py-1 text-xs font-medium capitalize flex items-center gap-1">
             <Icon className="w-3 h-3" />
-            {resource.type}
+            {tr.type}
           </span>
           <button
             type="button"
@@ -61,7 +63,7 @@ export default function ResourceCard({ resource }: { resource: Resource }) {
               e.stopPropagation();
               toggleSaveResource(resource.id);
             }}
-            aria-label={lang === 'km' ? `រក្សាទុក ${resource.name}` : `Save ${resource.name}`}
+            aria-label={lang === 'km' ? `រក្សាទុក ${tr.name}` : `Save ${tr.name}`}
             className="grid place-items-center w-7 h-7 rounded-lg bg-white/90 dark:bg-slate-900/90 text-slate-600 dark:text-slate-300 hover:text-brand-600 shadow-sm transition"
           >
             <Bookmark
@@ -71,16 +73,16 @@ export default function ResourceCard({ resource }: { resource: Resource }) {
         </div>
       </div>
       <div className="p-5 flex flex-col gap-2 flex-1">
-        <h3 className="font-semibold text-base line-clamp-1">{resource.name}</h3>
+        <h3 className="font-semibold text-base line-clamp-1">{tr.name}</h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
-          {resource.description}
+          {tr.description}
         </p>
         <div className="flex items-center justify-between mt-auto pt-2">
           <div className="flex items-center gap-1 text-sm">
             <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
             <span className="font-medium">{Number(resource.rating).toFixed(1)}</span>
           </div>
-          <span className="text-xs text-slate-400">{resource.category}</span>
+          <span className="text-xs text-slate-400">{tr.category}</span>
         </div>
       </div>
     </Link>

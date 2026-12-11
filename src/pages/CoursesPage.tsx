@@ -15,6 +15,7 @@ import { checkCourseAccess } from '@/lib/rbac';
 import { useEducation } from '@/context/EducationContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
+import { translateCourseLevel } from '@/lib/i18nCatalog';
 
 export default function CoursesPage() {
   const { lang, t } = useLang();
@@ -45,7 +46,7 @@ export default function CoursesPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">
-              EDU LMS
+              {isKm ? 'ប្រព័ន្ធសិក្សា EDU' : 'EDU LMS'}
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">
               {t('courses.title')}
@@ -79,7 +80,7 @@ export default function CoursesPage() {
             value={tier}
             onChange={(e) => setTier(e.target.value as 'all' | 'free' | 'premium')}
             className="input sm:!w-44"
-            aria-label="Filter course plan"
+            aria-label={isKm ? 'ត្រងកម្រិតវគ្គសិក្សា' : 'Filter course plan'}
           >
             <option value="all">{t('tools.allPlans')}</option>
             <option value="free">{t('common.free')}</option>
@@ -149,7 +150,15 @@ export default function CoursesPage() {
                     <button
                       type="button"
                       onClick={() => toggleSaveCourse(course.id)}
-                      aria-label={isSaved ? 'Unsave course' : 'Save course'}
+                      aria-label={
+                        isSaved
+                          ? isKm
+                            ? 'ដកចេញពីវគ្គដែលបានរក្សាទុក'
+                            : 'Unsave course'
+                          : isKm
+                            ? 'រក្សាទុកវគ្គសិក្សា'
+                            : 'Save course'
+                      }
                       className="absolute top-3 right-3 w-9 h-9 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 grid place-items-center shadow-sm hover:scale-105 transition"
                     >
                       <Bookmark
@@ -163,7 +172,7 @@ export default function CoursesPage() {
                   <div className="p-5 flex-1 flex flex-col">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
                       <span className="text-brand-600 dark:text-brand-400">
-                        {course.level} · {course.lessons.length} {t('courses.lessonsCount')}
+                        {translateCourseLevel(course.level, lang)} · {course.lessons.length} {t('courses.lessonsCount')}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />

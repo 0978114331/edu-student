@@ -23,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
 import { useEducation } from '@/context/EducationContext';
 import { getToolIcon } from '@/data/catalog';
+import { translateCourseLevel, translateTool } from '@/lib/i18nCatalog';
 import {
   calculateStudyStreak,
   computeAchievements,
@@ -127,7 +128,7 @@ export default function DashboardPage() {
               <span className="text-sm font-semibold">{t('dashboard.title')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold">
-              {t('dashboard.welcome')}, {profile?.full_name || 'Student'}!
+              {t('dashboard.welcome')}, {profile?.full_name || (isKm ? 'សិស្ស' : 'Student')}!
             </h1>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -152,7 +153,7 @@ export default function DashboardPage() {
           <StatCard
             icon={Flame}
             label={isKm ? 'ថ្ងៃសិក្សាជាប់ៗគ្នា' : 'Study Streak'}
-            value={`${streak}d`}
+            value={isKm ? `${streak} ថ្ងៃ` : `${streak}d`}
             color="amber"
           />
           <StatCard
@@ -170,7 +171,7 @@ export default function DashboardPage() {
           <StatCard
             icon={TrendingUp}
             label={t('common.plan')}
-            value={isPro ? 'Pro' : 'Free'}
+            value={isPro ? t('common.pro') : t('common.free')}
             color="rose"
           />
         </div>
@@ -210,7 +211,7 @@ export default function DashboardPage() {
                 return (
                   <div key={course.id} className="card p-5 flex flex-col">
                     <div className="text-xs font-semibold text-brand-600 dark:text-brand-400">
-                      {course.level} · {prog.completedCount}/{prog.totalCount} {t('courses.lessonsCount')}
+                      {translateCourseLevel(course.level, lang)} · {prog.completedCount}/{prog.totalCount} {t('courses.lessonsCount')}
                     </div>
                     <h3 className="font-bold text-base mt-1 line-clamp-1">
                       {isKm ? course.titleKm : course.titleEn}
@@ -347,7 +348,15 @@ export default function DashboardPage() {
               <h2 className="text-xl font-bold">{t('dashboard.favoriteTools')}</h2>
             </div>
             {favorites.length === 0 ? (
-              <EmptyState text="No favorites yet. Tap the heart on any tool to save it here." cta to="/tools" />
+              <EmptyState
+                text={
+                  isKm
+                    ? 'មិនទាន់មានឧបករណ៍ដែលចូលចិត្តទេ។ ចុចរូបបេះដូងលើឧបករណ៍ណាមួយដើម្បីរក្សាទុក។'
+                    : 'No favorites yet. Tap the heart on any tool to save it here.'
+                }
+                cta
+                to="/tools"
+              />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {favorites.map((tl) => (
@@ -366,15 +375,15 @@ export default function DashboardPage() {
           </div>
           <div className="space-y-2">
             <NotificationRow
-              title="Welcome to EDU!"
+              title={isKm ? 'ស្វាគមន៍មកកាន់ EDU!' : 'Welcome to EDU!'}
               text={t('hero.badge')}
-              time="just now"
+              time={isKm ? 'ឥឡូវនេះ' : 'just now'}
             />
             {!isPro && (
               <NotificationRow
                 title={t('dashboard.upgradeToPro')}
                 text={t('dashboard.upgradeDesc')}
-                time="this week"
+                time={isKm ? 'សប្តាហ៍នេះ' : 'this week'}
               />
             )}
           </div>
@@ -389,16 +398,16 @@ export default function DashboardPage() {
               type="button"
               onClick={() => setCertCourseTitle(null)}
               className="absolute top-4 right-4 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 print:hidden"
-              aria-label="Close certificate"
+              aria-label={isKm ? 'បិទវិញ្ញាបនបត្រ' : 'Close certificate'}
             >
               <X className="w-4 h-4" />
             </button>
             <Award className="w-14 h-14 text-amber-500 mx-auto mb-3" />
             <div className="text-xs font-bold uppercase tracking-widest text-brand-600">
-              EDU Certificate of Completion
+              {isKm ? 'វិញ្ញាបនបត្របញ្ចប់វគ្គសិក្សា EDU' : 'EDU Certificate of Completion'}
             </div>
             <h2 className="text-2xl font-extrabold mt-3">
-              {profile?.full_name || 'EDU Student'}
+              {profile?.full_name || (isKm ? 'សិស្ស EDU' : 'EDU Student')}
             </h2>
             <p className="text-sm text-slate-500 mt-2">
               {isKm ? 'បានបញ្ចប់វគ្គសិក្សាដោយជោគជ័យ៖' : 'has successfully completed the course:'}
@@ -407,7 +416,9 @@ export default function DashboardPage() {
               {certCourseTitle}
             </div>
             <div className="text-xs text-slate-400 mt-4">
-              Issued on {new Date().toLocaleDateString()} · Learn Smarter. Grow Further.
+              {isKm
+                ? `ចេញផ្សាយថ្ងៃទី ${new Date().toLocaleDateString()} · រៀនឆ្លាតវៃ អភិវឌ្ឍខ្លួនបន្ថែម`
+                : `Issued on ${new Date().toLocaleDateString()} · Learn Smarter. Grow Further.`}
             </div>
             <button
               type="button"
@@ -454,13 +465,15 @@ function StatCard({
 }
 
 function MiniToolCard({ tool }: { tool: AITool }) {
+  const { lang } = useLang();
   const Icon = getToolIcon(tool.icon);
+  const tr = translateTool(tool, lang);
   return (
     <Link to={`/tools/${tool.slug}`} className="card p-4 flex flex-col items-center text-center gap-2">
       <div className="grid place-items-center w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500/15 to-accent-500/15 text-brand-600 dark:text-brand-400">
         <Icon className="w-5 h-5" />
       </div>
-      <span className="text-xs font-medium line-clamp-1">{tool.name}</span>
+      <span className="text-xs font-medium line-clamp-1">{tr.name}</span>
     </Link>
   );
 }

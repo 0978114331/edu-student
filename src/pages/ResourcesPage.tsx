@@ -7,6 +7,7 @@ import { RESOURCE_TYPES } from '@/data/catalog';
 import ResourceCard from '@/components/ResourceCard';
 import { useLang } from '@/context/LanguageContext';
 import { useEducation } from '@/context/EducationContext';
+import { translateResource, translateResourceType } from '@/lib/i18nCatalog';
 
 export default function ResourcesPage() {
   const { t, lang } = useLang();
@@ -36,10 +37,14 @@ export default function ResourcesPage() {
     return resources.filter((r) => {
       if (savedOnly && !userProgress.savedResourceIds.includes(r.id)) return false;
       if (!lower) return true;
+      const km = translateResource(r, 'km');
       return (
         r.name.toLowerCase().includes(lower) ||
         (r.description ?? '').toLowerCase().includes(lower) ||
-        (r.category ?? '').toLowerCase().includes(lower)
+        (r.category ?? '').toLowerCase().includes(lower) ||
+        km.name.toLowerCase().includes(lower) ||
+        km.description.toLowerCase().includes(lower) ||
+        km.category.toLowerCase().includes(lower)
       );
     });
   }, [resources, q, savedOnly, userProgress.savedResourceIds]);
@@ -114,7 +119,7 @@ export default function ResourcesPage() {
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
               }`}
             >
-              {tp}
+              {translateResourceType(tp, lang)}
             </button>
           ))}
         </div>
