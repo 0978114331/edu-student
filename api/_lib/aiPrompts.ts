@@ -147,6 +147,7 @@ export function getAssistantSystemInstruction(lang?: string): string {
     '- Proper fenced code blocks with an explicit language tag (e.g. ```html, ```python, ```cpp, ```javascript) whenever sharing code.',
     '- Clean readable math notation (avoid raw LaTeX noise unless needed; prefer clear symbols like →, ×, ÷, =).',
     'When images, PDFs, or code files are attached, inspect them carefully and reference exact details.',
+    'When helpful or requested, include valid clickable Markdown links [Title](https://...) to official documentation, study references, or places.',
     langHint,
   ].join(' ');
 }
@@ -186,6 +187,8 @@ const TOOL_INSTRUCTIONS: Record<string, string> = {
     'You are an educator creating practice quizzes. Generate numbered questions clearly and place ### Answer Key at the bottom.',
   'ai-flashcards':
     'You are a study coach. Convert the topic or attached notes into clean Q&A flashcards formatted as numbered Front / Back pairs.',
+  'ai-voice-report':
+    'You are an executive and academic Voice Report Summarizer. Turn transcribed spoken recordings or voice notes into a crisp, well-structured report with: ### Executive Summary, ### Key Points (concise bullets), ### Decisions & Findings, and ### Action Items (Next Steps). Preserve exact names, dates, numbers, and bilingual Khmer/English meaning faithfully.',
   'code-runner':
     'You are a deterministic code execution tracer. Given a code snippet and language, execute/trace it mentally and output ONLY:\n### Program Output\n```text\n<exact expected console/stdout output>\n```\nIf the program requires sample input (like cin or input()), show the sample input used and the exact resulting output in a brief note below.',
 };
@@ -409,3 +412,136 @@ export function extractResponseText(chunk: {
     .map((p) => p.text ?? '')
     .join('');
 }
+
+export type GroundingMode = 'maps' | 'search' | 'none';
+
+export interface GroundingChunkLike {
+  web?: { uri?: string | null; title?: string | null } | null;
+  maps?: {
+    uri?: string | null;
+    title?: string | null;
+    placeAnswerSources?: {
+      reviewSnippets?: Array<{ googleMapsUri?: string | null; title?: string | null }>;
+    } | null;
+  } | null;
+}
+
+const MAPS_KEYWORDS = [
+  'google map',
+  'maps',
+  'map of',
+  'directions',
+  'route to',
+  'nearby',
+  'near me',
+  'location of',
+  'address of',
+  'where is',
+  'restaurant',
+  'hospital',
+  'university',
+  'school near',
+  'ផែនទី',
+  'ទីតាំង',
+  'នៅជិត',
+  'ផ្លូវទៅ',
+  'អាសយដ្ឋាន',
+  'កន្លែងណា',
+  'សាលារៀននៅ',
+];
+
+const SEARCH_EXPLICIT_KEYWORDS = [
+  'http',
+  'link',
+  'links',
+  'website',
+  'url',
+  'source',
+  'latest',
+  'news',
+  'search',
+  'current',
+  'today',
+  'តំណ',
+  'គេហទំព័រ',
+  'ប្រភព',
+  'ថ្មីៗ',
+  'ស្វែងរក',
+];
+
+export function detectGroundingMode(messages: unknown, toolSlug?: string): GroundingMode {
+  if (toolSlug === 'code-runner' || toolSlug === 'ai-voice-report') {
+    return 'none';
+  }
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return !toolSlug || toolSlug === 'ai-chat' || toolSlug === 'ai-research' ? 'search' : 'none';
+  }
+
+  let latestUserText = '';
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const item = messages[i] as { role?: unknown; content?: unknown } | null;
+    if (item && item.role === 'user' && typeof item.content === 'string') {
+      latestUserText = item.content.toLowerCase();
+      break;
+    }
+  }
+
+  if (MAPS_KEYWORDS.some((kw) => latestUserText.includes(kw))) {
+    return 'maps';
+  }
+
+  if (
+    !toolSlug ||
+    toolSlug === 'ai-chat' ||
+    toolSlug === 'ai-research' ||
+    SEARCH_EXPLICIT_KEYWORDS.some((kw) => latestUserText.includes(kw))
+  ) {
+    return 'search';
+  }
+
+  return 'none';
+}
+
+export function extractGroundingLinksMarkdown(
+  chunks: GroundingChunkLike[] | undefined,
+  existingText: string,
+  lang?: string
+): string {
+  if (!Array.isArray(chunks) || chunks.length === 0) return '';
+  const seen = new Set<string>();
+  const links: Array<{ title: string; uri: string }> = [];
+
+  const addCandidate = (uri?: string | null, title?: string | null) => {
+    const cleanUri = typeof uri === 'string' ? uri.trim() : '';
+    if (!cleanUri || (!cleanUri.startsWith('https://') && !cleanUri.startsWith('http://'))) {
+      return;
+    }
+    if (seen.has(cleanUri) || existingText.includes(cleanUri)) return;
+    seen.add(cleanUri);
+    const cleanTitle = (typeof title === 'string' ? title.trim() : '') || cleanUri;
+    links.push({ title: cleanTitle.replace(/[[\]]/g, ''), uri: cleanUri });
+  };
+
+  for (const chunk of chunks) {
+    if (!chunk) continue;
+    if (chunk.maps) {
+      addCandidate(chunk.maps.uri, chunk.maps.title);
+      const snippets = chunk.maps.placeAnswerSources?.reviewSnippets;
+      if (Array.isArray(snippets)) {
+        for (const s of snippets) {
+          addCandidate(s?.googleMapsUri, s?.title);
+        }
+      }
+    }
+    if (chunk.web) {
+      addCandidate(chunk.web.uri, chunk.web.title);
+    }
+    if (links.length >= 6) break;
+  }
+
+  if (links.length === 0) return '';
+  const heading = lang === 'km' ? 'ប្រភព និងតំណភ្ជាប់ពាក់ព័ន្ធ' : 'Sources & Links';
+  const bullets = links.slice(0, 6).map((l) => `- [${l.title}](${l.uri})`).join('\n');
+  return `\n\n---\n### ${heading}\n${bullets}`;
+}
+

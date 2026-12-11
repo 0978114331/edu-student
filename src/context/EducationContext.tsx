@@ -11,17 +11,18 @@ import {
   INITIAL_COURSES,
   INITIAL_NOTIFICATIONS,
 } from '@/data/lmsCatalog';
-import type {
-  AssignmentItem,
-  AssignmentSubmission,
-  CommunityPost,
-  CommunityReport,
-  CourseItem,
-  EduNotification,
-  LessonItem,
-  QuizAttempt,
-  QuizQuestion,
-  SubjectSlug,
+import {
+  mergeDefaultCourses,
+  type AssignmentItem,
+  type AssignmentSubmission,
+  type CommunityPost,
+  type CommunityReport,
+  type CourseItem,
+  type EduNotification,
+  type LessonItem,
+  type QuizAttempt,
+  type QuizQuestion,
+  type SubjectSlug,
 } from '@/lib/lmsEngine';
 import { useAuth } from '@/context/AuthContext';
 
@@ -75,7 +76,10 @@ function loadLmsState(): StoredEducationState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<StoredEducationState>;
       return {
-        courses: Array.isArray(parsed.courses) && parsed.courses.length > 0 ? parsed.courses : INITIAL_COURSES,
+        courses:
+          Array.isArray(parsed.courses) && parsed.courses.length > 0
+            ? mergeDefaultCourses(parsed.courses, INITIAL_COURSES)
+            : INITIAL_COURSES,
         assignments: Array.isArray(parsed.assignments) ? parsed.assignments : INITIAL_ASSIGNMENTS,
         submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
         posts: Array.isArray(parsed.posts) ? parsed.posts : INITIAL_COMMUNITY_POSTS,

@@ -12,6 +12,13 @@ test('getToolStarterPrompts returns localized tailored prompts per tool', () => 
 
   const customPrompts = getToolStarterPrompts('unknown-tool', false);
   assert.equal(customPrompts.length, 4);
+
+  const voiceEn = getToolStarterPrompts('ai-voice-report', false);
+  const voiceKm = getToolStarterPrompts('ai-voice-report', true);
+  assert.equal(voiceEn.length, 4);
+  assert.equal(voiceKm.length, 4);
+  assert.match(voiceEn[0], /Summary|report/i);
+  assert.match(voiceKm[0], /សំឡេង|របាយការណ៍/);
 });
 
 test('formatFriendlyAiError translates rate-limit and busy messages for Khmer and English', () => {

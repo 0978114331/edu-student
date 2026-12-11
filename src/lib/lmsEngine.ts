@@ -18,6 +18,18 @@ export interface SubjectInfo {
 
 export type LessonType = 'video' | 'text' | 'pdf';
 
+export type GradeLevel = 7 | 8 | 9 | 10 | 11 | 12;
+
+export interface LessonExercise {
+  id: string;
+  questionEn: string;
+  questionKm: string;
+  hintEn?: string;
+  hintKm?: string;
+  answerEn: string;
+  answerKm: string;
+}
+
 export interface LessonItem {
   id: string;
   courseId: string;
@@ -32,6 +44,7 @@ export interface LessonItem {
   contentEn: string;
   contentKm: string;
   pdfTitle?: string;
+  exercises?: LessonExercise[];
 }
 
 export type QuizQuestionType = 'mcq' | 'tf' | 'fill';
@@ -56,6 +69,7 @@ export interface CourseItem {
   descriptionEn: string;
   descriptionKm: string;
   subject: SubjectSlug;
+  gradeLevel?: GradeLevel;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   isPremium: boolean;
   teacherId: string;
@@ -311,11 +325,14 @@ export function computeAchievements(stats: {
 
 export function filterCourses(
   courses: CourseItem[],
-  opts: { query?: string; subject?: string; tier?: 'all' | 'free' | 'premium' }
+  opts: { query?: string; subject?: string; tier?: 'all' | 'free' | 'premium'; grade?: GradeLevel | 'all' }
 ): CourseItem[] {
   const q = (opts.query ?? '').trim().toLowerCase();
   return courses.filter((course) => {
     if (opts.subject && opts.subject !== 'all' && course.subject !== opts.subject) {
+      return false;
+    }
+    if (opts.grade && opts.grade !== 'all' && course.gradeLevel !== opts.grade) {
       return false;
     }
     if (opts.tier === 'free' && course.isPremium) return false;
@@ -329,6 +346,34 @@ export function filterCourses(
       course.subject.toLowerCase().includes(q)
     );
   });
+}
+
+export function mergeDefaultCourses(
+  existingCourses: CourseItem[],
+  defaultCourses: CourseItem[]
+): CourseItem[] {
+  const defaultMap = new Map(defaultCourses.map((c) => [c.id, c]));
+  const mergedExisting = existingCourses.map((existing) => {
+    const def = defaultMap.get(existing.id);
+    if (!def) return existing;
+    const defLessonsMap = new Map(def.lessons.map((l) => [l.id, l]));
+    return {
+      ...existing,
+      gradeLevel: existing.gradeLevel ?? def.gradeLevel,
+      lessons: existing.lessons.map((lesson) => {
+        const defLesson = defLessonsMap.get(lesson.id);
+        if (!defLesson) return lesson;
+        return {
+          ...lesson,
+          exercises: lesson.exercises && lesson.exercises.length > 0 ? lesson.exercises : defLesson.exercises,
+        };
+      }),
+    };
+  });
+
+  const existingIds = new Set(mergedExisting.map((c) => c.id));
+  const newlyAdded = defaultCourses.filter((c) => !existingIds.has(c.id));
+  return [...mergedExisting, ...newlyAdded];
 }
 
 export function filterCommunityPosts(

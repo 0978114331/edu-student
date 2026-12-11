@@ -35,12 +35,14 @@ const EXPECTED_TOOL_SLUGS = [
   'ai-math-solver',
   'ai-quiz-generator',
   'ai-flashcards',
+  'ai-voice-report',
 ];
 
 const EXPECTED_CATEGORIES = [
   'Writing',
   'Language',
   'Documents',
+  'Audio',
   'Creative',
   'Career',
   'Coding',
@@ -119,4 +121,11 @@ test('creator team, roles, levels, subjects, and payment descriptions translate 
   assert.equal(translatePostType('question', 'km'), 'សំណួរ');
   assert.equal(translateSubjectSlug('cs', 'km'), 'វិទ្យាសាស្ត្រកុំព្យូទ័រ');
   assert.notEqual(translatePaymentDesc('KHQR', 'Unified QR payments', 'km'), 'Unified QR payments');
+});
+
+test('all 17 AI tools including ai-voice-report and grade 7-12 translate cleanly', async () => {
+  const mod = await import('./i18nCatalog');
+  assert.equal(mod.translateGradeLevel(7, 'km'), 'ថ្នាក់ទី ៧');
+  assert.equal(mod.translateGradeLevel(12, 'km'), 'ថ្នាក់ទី ១២');
+  assert.equal(mod.translateGradeLevel(10, 'en'), 'Grade 10');
 });

@@ -7,11 +7,16 @@ import {
   Bot,
   CheckCircle2,
   ClipboardCheck,
+  Eye,
+  EyeOff,
   FileDown,
   FileText,
+  Lightbulb,
+  Loader2,
   Lock,
   PlayCircle,
   Send,
+  X,
 } from 'lucide-react';
 import { useEducation } from '@/context/EducationContext';
 import { useAuth } from '@/context/AuthContext';
@@ -20,7 +25,9 @@ import { computeCourseProgress, gradeQuiz } from '@/lib/lmsEngine';
 import { checkCourseAccess } from '@/lib/rbac';
 import FormattedMessage from '@/components/FormattedMessage';
 import { exportMarkdownAsPdf } from '@/lib/pdfExport';
-import { translateCourseLevel, translateLessonType } from '@/lib/i18nCatalog';
+import { translateCourseLevel, translateGradeLevel, translateLessonType } from '@/lib/i18nCatalog';
+import { streamAssistantChat } from '@/lib/aiClient';
+import { formatFriendlyAiError } from '@/lib/toolPrompts';
 
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -47,12 +54,22 @@ export default function CourseDetailPage() {
   const [quizResult, setQuizResult] = useState<ReturnType<typeof gradeQuiz> | null>(null);
   const [assignmentAnswers, setAssignmentAnswers] = useState<Record<string, string>>({});
   const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
+  const [revealedExerciseIds, setRevealedExerciseIds] = useState<Record<string, boolean>>({});
+  const [inlineAiOpen, setInlineAiOpen] = useState(false);
+  const [inlineAiMessages, setInlineAiMessages] = useState<
+    { id: string; role: 'user' | 'assistant'; content: string }[]
+  >([]);
+  const [inlineAiInput, setInlineAiInput] = useState('');
+  const [inlineAiStreaming, setInlineAiStreaming] = useState(false);
 
   useEffect(() => {
     setActiveLessonIndex(0);
     setQuizAnswers({});
     setQuizResult(null);
     setActiveTab('lesson');
+    setRevealedExerciseIds({});
+    setInlineAiOpen(false);
+    setInlineAiMessages([]);
   }, [id]);
 
   if (!course) {
@@ -121,6 +138,58 @@ export default function CourseDetailPage() {
     setTimeout(() => setSubmittedNotice(null), 3500);
   }
 
+  function toggleExerciseAnswer(exId: string) {
+    setRevealedExerciseIds((prev) => ({ ...prev, [exId]: !prev[exId] }));
+  }
+
+  async function askInlineCourseAi(promptText: string) {
+    if (!course || !currentLesson || inlineAiStreaming) return;
+    const trimmed = promptText.trim();
+    if (!trimmed) return;
+
+    setInlineAiOpen(true);
+    setInlineAiInput('');
+
+    const userMsg = { id: `u-${Date.now()}`, role: 'user' as const, content: trimmed };
+    const botId = `a-${Date.now() + 1}`;
+    const lessonTitle = isKm ? currentLesson.titleKm : currentLesson.titleEn;
+    const lessonBody = (isKm ? currentLesson.contentKm : currentLesson.contentEn).slice(0, 1400);
+    const courseTitle = isKm ? course.titleKm : course.titleEn;
+
+    const historyForApi = [
+      ...inlineAiMessages.slice(-4).map((m) => ({ role: m.role, content: m.content })),
+      {
+        role: 'user' as const,
+        content: `[Course Context: ${courseTitle} | Lesson: ${lessonTitle}]\n${lessonBody}\n\nStudent Question: ${trimmed}`,
+      },
+    ];
+
+    setInlineAiMessages((prev) => [...prev, userMsg, { id: botId, role: 'assistant', content: '' }]);
+    setInlineAiStreaming(true);
+
+    try {
+      await streamAssistantChat({
+        messages: historyForApi,
+        lang,
+        onChunk: (chunk) => {
+          setInlineAiMessages((prev) =>
+            prev.map((m) => (m.id === botId ? { ...m, content: m.content + chunk } : m))
+          );
+        },
+      });
+    } catch (err) {
+      const msg = formatFriendlyAiError(
+        err instanceof Error ? err.message : 'Unable to reach AI Helper right now.',
+        isKm
+      );
+      setInlineAiMessages((prev) =>
+        prev.map((m) => (m.id === botId ? { ...m, content: msg } : m))
+      );
+    } finally {
+      setInlineAiStreaming(false);
+    }
+  }
+
   return (
     <div className="pt-16 pb-20 md:pb-10 min-h-screen">
       <div className="section py-7 sm:py-9">
@@ -155,6 +224,7 @@ export default function CourseDetailPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <div className="text-xs font-semibold text-brand-600 dark:text-brand-400">
+                {course.gradeLevel ? `${translateGradeLevel(course.gradeLevel, lang)} · ` : ''}
                 {translateCourseLevel(course.level, lang)} · {course.teacherName} · {course.isPremium ? t('common.pro') : t('common.free')}
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 mt-1">
@@ -297,15 +367,23 @@ export default function CourseDetailPage() {
                         <FileDown className="w-4 h-4" />
                         {t('courses.exportNotes')}
                       </button>
-                      <Link
-                        to={`/assistant?q=${encodeURIComponent(
-                          `Explain this lesson clearly: ${isKm ? currentLesson.titleKm : currentLesson.titleEn}`
-                        )}`}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInlineAiOpen((o) => !o);
+                          if (inlineAiMessages.length === 0) {
+                            askInlineCourseAi(
+                              isKm
+                                ? `ពន្យល់មេរៀន «${currentLesson.titleKm}» ឱ្យសង្ខេប និងងាយយល់`
+                                : `Explain the key concepts of "${currentLesson.titleEn}" clearly`
+                            );
+                          }
+                        }}
                         className="btn-outline !py-2 !px-3 text-xs"
                       >
                         <Bot className="w-4 h-4 text-brand-600" />
                         {t('courses.askAiLesson')}
-                      </Link>
+                      </button>
                     </div>
                   </div>
 
@@ -321,20 +399,100 @@ export default function CourseDetailPage() {
                         </h3>
                         <p className="text-xs text-slate-300 mt-1">
                           {isKm
-                            ? 'អានជំហានលម្អិតខាងក្រោម ហើយសួរ AI Tutor ប្រសិនបើមានចម្ងល់។'
-                            : 'Study the worked steps below and test your understanding in the quiz tab.'}
+                            ? 'អានជំហានលម្អិតខាងក្រោម ហើយសួរ AI Tutor ក្នុងទំព័រនេះផ្ទាល់ប្រសិនបើមានចម្ងល់។'
+                            : 'Study the worked steps below or ask the embedded AI Helper right inside this lesson.'}
                         </p>
                       </div>
-                      <Link
-                        to={`/assistant?q=${encodeURIComponent(
-                          `Give me an interactive walkthrough with an example for: ${currentLesson.titleEn}`
-                        )}`}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          askInlineCourseAi(
+                            isKm
+                              ? `សូមបង្ហាញឧទាហរណ៍ និងដំណោះស្រាយតាមជំហានសម្រាប់មេរៀន «${currentLesson.titleKm}»`
+                              : `Give me an interactive walkthrough with an example for "${currentLesson.titleEn}"`
+                          )
+                        }
                         className="btn-primary !bg-white !text-brand-700 shrink-0 text-xs"
                       >
                         <PlayCircle className="w-4 h-4" />
                         {isKm ? 'ពន្យល់ជាមួយ AI' : 'AI Walkthrough'}
-                      </Link>
+                      </button>
                     </div>
+                  )}
+
+                  {/* Embedded Inline AI Study Helper (stays inside Course page) */}
+                  {inlineAiOpen && (
+                    <section
+                      aria-label={t('courses.inlineAiTitle')}
+                      className="mt-5 rounded-2xl border border-brand-200 dark:border-brand-800/70 bg-brand-50/40 dark:bg-brand-950/25 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-extrabold text-brand-700 dark:text-brand-300">
+                          <Bot className="w-4 h-4" />
+                          <span>{t('courses.inlineAiTitle')}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setInlineAiOpen(false)}
+                          aria-label={t('courses.inlineAiClose')}
+                          className="p-1.5 rounded-lg text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {inlineAiMessages.length > 0 && (
+                        <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                          {inlineAiMessages.map((msg) => (
+                            <div
+                              key={msg.id}
+                              className={`rounded-xl p-3 text-xs sm:text-sm ${
+                                msg.role === 'user'
+                                  ? 'bg-brand-600 text-white ml-6'
+                                  : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800'
+                              }`}
+                            >
+                              {msg.role === 'user' ? (
+                                <p className="whitespace-pre-wrap">{msg.content}</p>
+                              ) : msg.content ? (
+                                <FormattedMessage content={msg.content} />
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-slate-400 text-xs">
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  {isKm ? 'AI កំពុងគិត...' : 'AI is thinking...'}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          askInlineCourseAi(inlineAiInput);
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <input
+                          value={inlineAiInput}
+                          onChange={(e) => setInlineAiInput(e.target.value)}
+                          placeholder={t('courses.inlineAiPlaceholder')}
+                          className="input !py-2 !min-h-[40px] text-xs flex-1"
+                        />
+                        <button
+                          type="submit"
+                          disabled={inlineAiStreaming || !inlineAiInput.trim()}
+                          className="btn-primary !py-2 !px-3.5 !min-h-[40px] text-xs shrink-0"
+                        >
+                          {inlineAiStreaming ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </form>
+                    </section>
                   )}
 
                   {/* Learning Objectives */}
@@ -358,6 +516,70 @@ export default function CourseDetailPage() {
                       content={isKm ? currentLesson.contentKm : currentLesson.contentEn}
                     />
                   </div>
+
+                  {/* Interactive Practice Exercises with Show Answer / Solution Toggle */}
+                  {currentLesson.exercises && currentLesson.exercises.length > 0 && (
+                    <section className="mt-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-4 sm:p-5 space-y-3">
+                      <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                        <Lightbulb className="w-4 h-4 text-amber-500" />
+                        <span>{t('courses.exercisesTitle')}</span>
+                      </div>
+                      <div className="space-y-3">
+                        {currentLesson.exercises.map((ex, exIdx) => {
+                          const revealed = Boolean(revealedExerciseIds[ex.id]);
+                          return (
+                            <div
+                              key={ex.id}
+                              className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4"
+                            >
+                              <div className="text-xs font-bold text-brand-600 dark:text-brand-400">
+                                {isKm ? `លំហាត់ទី ${exIdx + 1}` : `Exercise ${exIdx + 1}`}
+                              </div>
+                              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
+                                {isKm ? ex.questionKm : ex.questionEn}
+                              </p>
+                              {(ex.hintKm || ex.hintEn) && (
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                  {t('courses.hint')}: {isKm ? ex.hintKm ?? ex.hintEn : ex.hintEn ?? ex.hintKm}
+                                </p>
+                              )}
+
+                              <div className="mt-3 flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleExerciseAnswer(ex.id)}
+                                  className="btn-outline !py-1.5 !px-3 !min-h-[36px] text-xs"
+                                >
+                                  {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                  {revealed ? t('courses.hideAnswer') : t('courses.showAnswer')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    askInlineCourseAi(
+                                      isKm
+                                        ? `ជួយពន្យល់លំហាត់នេះតាមជំហាន៖ ${ex.questionKm}`
+                                        : `Explain this practice exercise step by step: ${ex.questionEn}`
+                                    )
+                                  }
+                                  className="btn-ghost !py-1.5 !px-2.5 !min-h-[36px] text-xs text-brand-600 dark:text-brand-400"
+                                >
+                                  <Bot className="w-3.5 h-3.5" />
+                                  {isKm ? 'សួរ AI ពីលំហាត់នេះ' : 'Ask AI'}
+                                </button>
+                              </div>
+
+                              {revealed && (
+                                <div className="mt-3 rounded-xl bg-accent-50 dark:bg-accent-950/40 border border-accent-200/80 dark:border-accent-800/60 p-3 text-xs sm:text-sm text-accent-900 dark:text-accent-200 font-medium">
+                                  {isKm ? ex.answerKm : ex.answerEn}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
 
                   {/* Complete & Previous/Next Controls */}
                   <div className="mt-8 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">

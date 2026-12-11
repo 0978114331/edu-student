@@ -10,12 +10,14 @@ import {
   Star,
 } from 'lucide-react';
 import { SUBJECTS } from '@/data/lmsCatalog';
-import { computeCourseProgress, filterCourses } from '@/lib/lmsEngine';
+import { computeCourseProgress, filterCourses, type GradeLevel } from '@/lib/lmsEngine';
 import { checkCourseAccess } from '@/lib/rbac';
 import { useEducation } from '@/context/EducationContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
-import { translateCourseLevel } from '@/lib/i18nCatalog';
+import { translateCourseLevel, translateGradeLevel } from '@/lib/i18nCatalog';
+
+const GRADE_LEVELS: GradeLevel[] = [7, 8, 9, 10, 11, 12];
 
 export default function CoursesPage() {
   const { lang, t } = useLang();
@@ -23,14 +25,15 @@ export default function CoursesPage() {
   const { courses, userProgress, enrollCourse, toggleSaveCourse } = useEducation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tier, setTier] = useState<'all' | 'free' | 'premium'>('all');
+  const [grade, setGrade] = useState<GradeLevel | 'all'>('all');
 
   const isKm = lang === 'km';
   const q = searchParams.get('q') ?? '';
   const subject = searchParams.get('subject') ?? 'all';
 
   const filtered = useMemo(
-    () => filterCourses(courses, { query: q, subject, tier }),
-    [courses, q, subject, tier]
+    () => filterCourses(courses, { query: q, subject, tier, grade }),
+    [courses, q, subject, tier, grade]
   );
 
   function setSubjectFilter(slug: string) {
@@ -117,14 +120,43 @@ export default function CoursesPage() {
           ))}
         </div>
 
-        {/* Course Grid */}
+        {/* Interactive Grade 7-12 Filter Strip */}
+        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setGrade('all')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${
+              grade === 'all'
+                ? 'bg-accent-600 text-white shadow-sm'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-accent-400'
+            }`}
+          >
+            {t('courses.allGrades')}
+          </button>
+          {GRADE_LEVELS.map((g) => (
+            <button
+              key={g}
+              type="button"
+              onClick={() => setGrade(g)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${
+                grade === g
+                  ? 'bg-accent-600 text-white shadow-sm'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-accent-400'
+              }`}
+            >
+              {translateGradeLevel(g, lang)}
+            </button>
+          ))}
+        </div>
+
+        {/* Course Grid — 2 columns on mobile */}
         {filtered.length === 0 ? (
           <div className="card p-10 text-center mt-8 text-slate-500 dark:text-slate-400">
             <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-40" />
             <p className="text-sm">{t('tools.noResults')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-7">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 mt-6">
             {filtered.map((course) => {
               const isEnrolled = userProgress.enrolledCourseIds.includes(course.id);
               const isSaved = userProgress.savedCourseIds.includes(course.id);
@@ -137,7 +169,7 @@ export default function CoursesPage() {
 
               return (
                 <article key={course.id} className="card overflow-hidden flex flex-col">
-                  <div className="relative h-44 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="relative h-28 sm:h-44 bg-slate-100 dark:bg-slate-800 overflow-hidden">
                     {course.coverUrl ? (
                       <img
                         src={course.coverUrl}
@@ -146,6 +178,11 @@ export default function CoursesPage() {
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-brand-500/20 to-accent-500/20" />
+                    )}
+                    {course.gradeLevel && (
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-slate-900/75 text-white text-[10px] font-bold">
+                        {translateGradeLevel(course.gradeLevel, lang)}
+                      </span>
                     )}
                     <button
                       type="button"
@@ -159,48 +196,48 @@ export default function CoursesPage() {
                             ? 'រក្សាទុកវគ្គសិក្សា'
                             : 'Save course'
                       }
-                      className="absolute top-3 right-3 w-9 h-9 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 grid place-items-center shadow-sm hover:scale-105 transition"
+                      className="absolute top-2 right-2 sm:top-3 sm:right-3 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 grid place-items-center shadow-sm hover:scale-105 transition"
                     >
                       <Bookmark
-                        className={`w-4 h-4 ${
+                        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
                           isSaved ? 'fill-brand-600 text-brand-600' : 'text-slate-500'
                         }`}
                       />
                     </button>
                   </div>
 
-                  <div className="p-5 flex-1 flex flex-col">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <span className="text-brand-600 dark:text-brand-400">
+                  <div className="p-3 sm:p-5 flex-1 flex flex-col">
+                    <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 gap-1">
+                      <span className="text-brand-600 dark:text-brand-400 truncate">
                         {translateCourseLevel(course.level, lang)} · {course.lessons.length} {t('courses.lessonsCount')}
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      <span className="inline-flex items-center gap-0.5 shrink-0">
+                        <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400" />
                         {course.rating.toFixed(1)}
                       </span>
                     </div>
 
-                    <h2 className="font-bold text-lg text-slate-900 dark:text-slate-100 mt-1.5 line-clamp-1">
+                    <h2 className="font-bold text-sm sm:text-lg text-slate-900 dark:text-slate-100 mt-1 line-clamp-2">
                       {isKm ? course.titleKm : course.titleEn}
                     </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 flex-1">
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 flex-1">
                       {isKm ? course.descriptionKm : course.descriptionEn}
                     </p>
 
-                    <div className="mt-4 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                      <span>{course.teacherName}</span>
-                      <span className="font-semibold">
+                    <div className="mt-2.5 sm:mt-4 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1">
+                      <span className="truncate">{course.teacherName}</span>
+                      <span className="font-semibold shrink-0">
                         {course.isPremium ? t('common.pro') : t('common.free')}
                       </span>
                     </div>
 
                     {isEnrolled && (
-                      <div className="mt-3">
-                        <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <div className="mt-2.5">
+                        <div className="flex justify-between text-[10px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                           <span>{t('courses.enrolled')}</span>
                           <span>{progress.percentage}%</span>
                         </div>
-                        <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div className="h-1.5 sm:h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                           <div
                             className="h-full bg-brand-600 rounded-full"
                             style={{ width: `${progress.percentage}%` }}
@@ -209,13 +246,13 @@ export default function CoursesPage() {
                       </div>
                     )}
 
-                    <div className="mt-4 flex items-center gap-2">
+                    <div className="mt-3 sm:mt-4 flex items-center gap-2">
                       <Link
                         to={`/courses/${course.id}`}
                         onClick={() => {
                           if (hasAccess && !isEnrolled) enrollCourse(course.id);
                         }}
-                        className="btn-primary flex-1 !py-2.5 text-xs"
+                        className="btn-primary flex-1 !py-2 !px-2.5 sm:!py-2.5 text-[11px] sm:text-xs min-h-[38px]"
                       >
                         {!hasAccess ? (
                           <>

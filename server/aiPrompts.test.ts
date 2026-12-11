@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildChatContents,
   buildGeminiParts,
+  detectGroundingMode,
+  extractGroundingLinksMarkdown,
   extractResponseText,
   getAssistantSystemInstruction,
   getToolSystemInstruction,
@@ -204,6 +206,51 @@ test('mapGeminiError preserves OpenAiRequestError status and billing/missing-key
   );
   assert.equal(missing.status, 503);
   assert.equal(missing.code, 'OPENAI_API_KEY_MISSING');
+});
+
+test('detectGroundingMode distinguishes maps, search, and non-grounded tools cleanly', () => {
+  assert.equal(
+    detectGroundingMode([{ role: 'user', content: 'Where is Royal University of Phnom Penh on Google Maps?' }]),
+    'maps'
+  );
+  assert.equal(
+    detectGroundingMode([{ role: 'user', content: 'ទីតាំងសាលារៀននៅជិតខ្ញុំ' }]),
+    'maps'
+  );
+  assert.equal(
+    detectGroundingMode([{ role: 'user', content: 'Give me official Python documentation links' }]),
+    'search'
+  );
+  assert.equal(
+    detectGroundingMode([{ role: 'user', content: 'Run this snippet' }], 'code-runner'),
+    'none'
+  );
+  assert.equal(
+    detectGroundingMode([{ role: 'user', content: 'Summarize transcript' }], 'ai-voice-report'),
+    'none'
+  );
+});
+
+test('extractGroundingLinksMarkdown deduplicates and excludes URLs already present in reply', () => {
+  const md = extractGroundingLinksMarkdown(
+    [
+      { web: { uri: 'https://example.com/already', title: 'Already In Text' } },
+      { web: { uri: 'https://python.org/docs', title: 'Python [Official] Docs' } },
+      { maps: { uri: 'https://maps.google.com/?cid=123', title: 'Phnom Penh Library' } },
+      { web: { uri: 'https://python.org/docs', title: 'Duplicate' } },
+    ],
+    'Check https://example.com/already for details.',
+    'en'
+  );
+  assert.doesNotMatch(md, /already/);
+  assert.match(md, /\[Python Official Docs\]\(https:\/\/python\.org\/docs\)/);
+  assert.match(md, /\[Phnom Penh Library\]\(https:\/\/maps\.google\.com\/\?cid=123\)/);
+});
+
+test('getToolSystemInstruction includes specialized Voice Report Summarizer guidance', () => {
+  const voicePrompt = getToolSystemInstruction('ai-voice-report', undefined, undefined, 'km');
+  assert.match(voicePrompt, /Executive Summary/);
+  assert.match(voicePrompt, /Action Items/);
 });
 
 

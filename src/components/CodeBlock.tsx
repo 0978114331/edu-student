@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Play, Terminal, Eye, X, Loader2 } from 'lucide-react';
+import { Check, Copy, Play, Eye, Code2, Loader2, RefreshCw } from 'lucide-react';
 import {
   highlightLine,
   isBrowserRunnableLanguage,
@@ -61,6 +61,26 @@ function buildJsSandboxDoc(code: string, runId: string): string {
 </html>`;
 }
 
+function buildHtmlPreviewDoc(code: string, language: string): string {
+  const trimmed = code.trim();
+  const isSvg = language.toLowerCase() === 'svg' || trimmed.toLowerCase().startsWith('<svg');
+  if (isSvg) {
+    return `<!doctype html>
+<html>
+<head><style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #ffffff; padding: 16px; box-sizing: border-box; }</style></head>
+<body>${code}</body>
+</html>`;
+  }
+  if (/<!doctype|<html/i.test(trimmed)) {
+    return code;
+  }
+  return `<!doctype html>
+<html>
+<head><style>body { font-family: system-ui, sans-serif; margin: 16px; background: #ffffff; color: #0f172a; }</style></head>
+<body>${code}</body>
+</html>`;
+}
+
 function buildCssPreviewDoc(cssCode: string): string {
   return `<!doctype html>
 <html>
@@ -87,10 +107,10 @@ export default function CodeBlock({
   language: string;
   code: string;
 }) {
-  const { lang } = useLang();
+  const { lang, t } = useLang();
   const isKm = lang === 'km';
   const [copied, setCopied] = useState(false);
-  const [runnerOpen, setRunnerOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'code' | 'preview'>('code');
   const [running, setRunning] = useState(false);
   const [runOutput, setRunOutput] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
@@ -98,6 +118,7 @@ export default function CodeBlock({
   const runIdRef = useRef<string>('');
 
   const mode = isBrowserRunnableLanguage(language);
+  const isWebPreview = mode === 'html' || mode === 'css' || mode === 'js';
   const lines = code.split('\n');
 
   useEffect(() => {
@@ -132,14 +153,14 @@ export default function CodeBlock({
     }
   }
 
-  async function handleRun() {
-    setRunnerOpen(true);
+  async function executeCode() {
+    setActiveTab('preview');
     setRunOutput(null);
     setRunError(null);
     setSandboxSrcDoc(null);
 
     if (mode === 'html') {
-      setSandboxSrcDoc(code);
+      setSandboxSrcDoc(buildHtmlPreviewDoc(code, language));
       return;
     }
 
@@ -171,15 +192,76 @@ export default function CodeBlock({
     }
   }
 
+  function handleSelectPreview() {
+    if (activeTab === 'preview') return;
+    executeCode();
+  }
+
   return (
     <div className="my-3 rounded-xl overflow-hidden border border-slate-800 bg-slate-950 text-slate-100 shadow-soft">
-      {/* Code Header */}
-      <div className="flex items-center justify-between gap-3 px-4 py-2 bg-slate-900/90 border-b border-slate-800">
-        <span className="text-xs font-mono font-medium text-slate-400 uppercase tracking-wide whitespace-nowrap">
-          {language || 'code'}
-        </span>
+      {/* Code Header with In-Place Segmented Preview | Code Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-slate-900/90 border-b border-slate-800">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="text-xs font-mono font-medium text-slate-400 uppercase tracking-wide whitespace-nowrap">
+            {language || 'code'}
+          </span>
 
-        <div className="flex items-center gap-2 shrink-0">
+          <div
+            role="tablist"
+            aria-label={isKm ? 'របៀបមើលកូដ' : 'Code view mode'}
+            className="inline-flex items-center rounded-lg bg-slate-950/90 p-0.5 border border-slate-800"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'preview'}
+              onClick={handleSelectPreview}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeTab === 'preview'
+                  ? 'bg-brand-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {running ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : isWebPreview ? (
+                <Eye className="w-3 h-3" />
+              ) : (
+                <Play className="w-3 h-3" />
+              )}
+              <span>{isWebPreview ? t('code.preview') : isKm ? 'ដំណើរការ' : 'Run'}</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'code'}
+              onClick={() => setActiveTab('code')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeTab === 'code'
+                  ? 'bg-slate-800 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Code2 className="w-3 h-3" />
+              <span>{t('code.code')}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {activeTab === 'preview' && (
+            <button
+              type="button"
+              onClick={executeCode}
+              disabled={running}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+              aria-label={isKm ? 'ដំណើរការឡើងវិញ' : 'Re-run'}
+              title={isKm ? 'ដំណើរការឡើងវិញ' : 'Re-run'}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${running ? 'animate-spin' : ''}`} />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleCopy}
@@ -198,98 +280,43 @@ export default function CodeBlock({
               </>
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={handleRun}
-            disabled={running}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-brand-600 text-white hover:bg-brand-500 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-            aria-label={isKm ? 'ដំណើរការកូដ' : 'Run code'}
-          >
-            {running ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : mode === 'html' || mode === 'css' ? (
-              <Eye className="w-3.5 h-3.5" />
-            ) : (
-              <Play className="w-3.5 h-3.5" />
-            )}
-            <span>
-              {mode === 'html' || mode === 'css'
-                ? isKm
-                  ? 'មើលលទ្ធផល'
-                  : 'Preview'
-                : isKm
-                  ? 'ដំណើរការ'
-                  : 'Run'}
-            </span>
-          </button>
         </div>
       </div>
 
-      {/* Syntax-Highlighted Code */}
-      <div className="overflow-x-auto p-4 font-mono text-[13px] leading-6">
-        <table className="w-full border-collapse">
-          <tbody>
-            {lines.map((line, idx) => {
-              const tokens = highlightLine(line, language);
-              return (
-                <tr key={idx} className="hover:bg-white/[0.03]">
-                  <td className="select-none pr-4 text-right text-xs text-slate-600 tabular-nums w-8 align-top">
-                    {idx + 1}
-                  </td>
-                  <td className="whitespace-pre align-top">
-                    {tokens.map((tok, tIdx) => (
-                      <span key={tIdx} className={TOKEN_CLASSES[tok.type]}>
-                        {tok.value}
-                      </span>
-                    ))}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Live Preview / Output Panel */}
-      {runnerOpen && (
-        <div className="border-t border-slate-800 bg-slate-900/70">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-800/80">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
-              {mode === 'html' || mode === 'css' ? (
-                <Eye className="w-3.5 h-3.5 text-sky-400" />
-              ) : (
-                <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-              )}
-              {mode === 'html' || mode === 'css'
-                ? isKm
-                  ? 'ផ្ទាំងបង្ហាញលទ្ធផល'
-                  : 'Live Preview'
-                : mode === 'js'
-                  ? isKm
-                    ? 'លទ្ធផល JavaScript'
-                    : 'Console Output'
-                  : isKm
-                    ? 'លទ្ធផលសាកល្បង (AI Trace)'
-                    : 'Simulated Run Output'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setRunnerOpen(false)}
-              className="rounded-md p-1 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-              aria-label={isKm ? 'បិទផ្ទាំងលទ្ធផល' : 'Close output'}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
+      {/* In-Place Body Swap: Code vs Preview */}
+      {activeTab === 'code' ? (
+        <div className="overflow-x-auto p-4 font-mono text-[13px] leading-6">
+          <table className="w-full border-collapse">
+            <tbody>
+              {lines.map((line, idx) => {
+                const tokens = highlightLine(line, language);
+                return (
+                  <tr key={idx} className="hover:bg-white/[0.03]">
+                    <td className="select-none pr-4 text-right text-xs text-slate-600 tabular-nums w-8 align-top">
+                      {idx + 1}
+                    </td>
+                    <td className="whitespace-pre align-top">
+                      {tokens.map((tok, tIdx) => (
+                        <span key={tIdx} className={TOKEN_CLASSES[tok.type]}>
+                          {tok.value}
+                        </span>
+                      ))}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="bg-slate-900/70">
           {(mode === 'html' || mode === 'css') && sandboxSrcDoc !== null && (
             <div className="bg-white">
               <iframe
-                title="Live HTML/CSS Preview"
+                title="Live Preview"
                 sandbox="allow-scripts"
                 srcDoc={sandboxSrcDoc}
-                className="w-full h-64 border-0"
+                className="w-full h-72 border-0"
               />
             </div>
           )}
@@ -304,20 +331,20 @@ export default function CodeBlock({
           )}
 
           {running && (
-            <div className="px-4 py-3 text-xs text-slate-400 flex items-center gap-2">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-400" />
-              <span>{isKm ? 'កំពុងដំណើរការ...' : 'Running...'}</span>
+            <div className="px-4 py-6 text-xs text-slate-300 flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
+              <span>{isKm ? 'កំពុងដំណើរការ...' : 'Running preview...'}</span>
             </div>
           )}
 
           {runError && (
-            <div className="px-4 py-3 text-xs font-mono text-rose-300 bg-rose-950/30">
+            <div className="px-4 py-4 text-xs font-mono text-rose-300 bg-rose-950/30">
               {runError}
             </div>
           )}
 
           {runOutput !== null && !running && (
-            <pre className="px-4 py-3 text-xs font-mono text-emerald-300 whitespace-pre-wrap overflow-x-auto leading-relaxed">
+            <pre className="px-4 py-4 text-xs font-mono text-emerald-300 whitespace-pre-wrap overflow-x-auto leading-relaxed min-h-[5rem]">
               {runOutput}
             </pre>
           )}

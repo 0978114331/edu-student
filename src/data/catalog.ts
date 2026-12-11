@@ -15,6 +15,7 @@ import {
   Calculator,
   ListChecks,
   Layers,
+  Mic,
   type LucideIcon,
 } from 'lucide-react';
 import mathCover from '@/assets/images/course_math_cover_1796999802965.jpg';
@@ -52,6 +53,7 @@ export const TOOL_CATEGORIES = [
   'Assistant',
   'Research',
   'Study',
+  'Audio',
 ] as const;
 
 export const TOOL_ICONS: Record<string, LucideIcon> = {
@@ -71,6 +73,7 @@ export const TOOL_ICONS: Record<string, LucideIcon> = {
   Calculator,
   ListChecks,
   Layers,
+  Mic,
 };
 
 export function getToolIcon(name: string): LucideIcon {
@@ -94,6 +97,7 @@ export const TOOL_CATALOG: ToolMeta[] = [
   { name: 'AI Math Solver', slug: 'ai-math-solver', description: 'Solve equations and explain steps.', icon: 'Calculator', category: 'Study', is_pro: false, usage_limit_free: 10 },
   { name: 'AI Quiz Generator', slug: 'ai-quiz-generator', description: 'Create quizzes from any topic.', icon: 'ListChecks', category: 'Study', is_pro: false, usage_limit_free: 8 },
   { name: 'AI Flashcard Generator', slug: 'ai-flashcards', description: 'Turn notes into study flashcards.', icon: 'Layers', category: 'Study', is_pro: false, usage_limit_free: 8 },
+  { name: 'AI Voice Report Summarizer', slug: 'ai-voice-report', description: 'Record or upload voice audio to transcribe and summarize into clean structured reports.', icon: 'Mic', category: 'Audio', is_pro: false, usage_limit_free: 10 },
 ];
 
 export interface ResourceMeta {

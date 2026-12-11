@@ -3,13 +3,17 @@ import { GoogleGenAI, type GenerateContentResponse } from '@google/genai';
 import {
   buildChatContents,
   buildGeminiParts,
+  detectGroundingMode,
+  extractGroundingLinksMarkdown,
   extractResponseText,
   getAssistantSystemInstruction,
   getToolSystemInstruction,
   isRateLimitOrTransientError,
+  type GroundingChunkLike,
 } from './aiPrompts';
 
 const MODEL_CANDIDATES = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+const TRANSCRIBE_MODEL_CANDIDATES = ['gemini-3.5-transcribe', 'gemini-4-hydrogen'] as const;
 
 export interface ToolChatContext {
   slug: string;
@@ -33,15 +37,17 @@ function getClient(): GoogleGenAI {
 }
 
 async function runWithModelFallback<T>(
-  runner: (model: string) => Promise<T>
-): Promise<T> {
+  runner: (model: string) => Promise<T>,
+  models: readonly string[] = MODEL_CANDIDATES
+): Promise<{ result: T; model: string }> {
   let lastError: unknown;
-  for (let mIdx = 0; mIdx < MODEL_CANDIDATES.length; mIdx++) {
-    const model = MODEL_CANDIDATES[mIdx];
+  for (let mIdx = 0; mIdx < models.length; mIdx++) {
+    const model = models[mIdx];
     const maxAttempts = 2;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        return await runner(model);
+        const result = await runner(model);
+        return { result, model };
       } catch (err) {
         lastError = err;
         if (!isRateLimitOrTransientError(err)) {
@@ -72,7 +78,17 @@ export async function* streamChatReply(
       )
     : getAssistantSystemInstruction(lang);
 
+  const groundingMode = detectGroundingMode(messages, toolContext?.slug);
+  const toolsConfig =
+    groundingMode === 'maps'
+      ? [{ googleMaps: {} }]
+      : groundingMode === 'search'
+        ? [{ googleSearch: {} }]
+        : undefined;
+
   let yieldedAny = false;
+  let accumulatedText = '';
+  let latestChunks: GroundingChunkLike[] | undefined;
   let blockReason: string | undefined;
   let lastStreamError: unknown;
 
@@ -85,6 +101,7 @@ export async function* streamChatReply(
           contents,
           config: {
             systemInstruction,
+            ...(toolsConfig ? { tools: toolsConfig } : {}),
           },
         });
 
@@ -93,9 +110,16 @@ export async function* streamChatReply(
           if (c.promptFeedback?.blockReason) {
             blockReason = String(c.promptFeedback.blockReason);
           }
+          const chunks = c.candidates?.[0]?.groundingMetadata?.groundingChunks as
+            | GroundingChunkLike[]
+            | undefined;
+          if (Array.isArray(chunks) && chunks.length > 0) {
+            latestChunks = chunks;
+          }
           const text = extractResponseText(c);
           if (text) {
             yieldedAny = true;
+            accumulatedText += text;
             yield text;
           }
         }
@@ -121,22 +145,34 @@ export async function* streamChatReply(
     throw lastStreamError;
   }
 
+  if (yieldedAny && latestChunks) {
+    const linksBlock = extractGroundingLinksMarkdown(latestChunks, accumulatedText, lang);
+    if (linksBlock) {
+      yield linksBlock;
+    }
+  }
+
   if (!yieldedAny) {
     if (blockReason) {
       throw new Error(`The request could not be answered (${blockReason}). Please rephrase your message.`);
     }
-    const fallback: GenerateContentResponse = await runWithModelFallback((model) =>
+    const { result: fallback } = await runWithModelFallback((model) =>
       ai.models.generateContent({
         model,
         contents,
         config: {
           systemInstruction,
+          ...(toolsConfig ? { tools: toolsConfig } : {}),
         },
       })
     );
     const fallbackText = extractResponseText(fallback).trim();
+    const fallbackChunks = fallback.candidates?.[0]?.groundingMetadata?.groundingChunks as
+      | GroundingChunkLike[]
+      | undefined;
     if (fallbackText) {
-      yield fallbackText;
+      const linksBlock = extractGroundingLinksMarkdown(fallbackChunks, fallbackText, lang);
+      yield `${fallbackText}${linksBlock}`;
     }
   }
 }
@@ -162,7 +198,7 @@ export async function runToolPrompt(params: {
     params.lang
   );
 
-  const response: GenerateContentResponse = await runWithModelFallback((model) =>
+  const { result: response } = await runWithModelFallback((model) =>
     ai.models.generateContent({
       model,
       contents: { parts },
@@ -195,25 +231,27 @@ export async function transcribeAudioWithGemini(params: {
       ? 'Transcribe the spoken audio accurately in Khmer (or English if spoken in English). Return ONLY the exact transcribed text with no explanation or quotes.'
       : 'Transcribe the spoken audio accurately in its spoken language (English or Khmer). Return ONLY the exact transcribed text with no explanation or quotes.';
 
-  const response: GenerateContentResponse = await runWithModelFallback((model) =>
-    ai.models.generateContent({
-      model,
-      contents: {
-        parts: [
-          {
-            inlineData: {
-              mimeType: safeMime,
-              data: params.audioBase64,
+  const { result: response, model } = await runWithModelFallback(
+    (candidateModel) =>
+      ai.models.generateContent({
+        model: candidateModel,
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: safeMime,
+                data: params.audioBase64,
+              },
             },
-          },
-          { text: hint },
-        ],
-      },
-    })
+            { text: hint },
+          ],
+        },
+      }),
+    TRANSCRIBE_MODEL_CANDIDATES
   );
 
   return {
     text: extractResponseText(response).trim(),
-    model: 'gemini-4-hydrogen',
+    model,
   };
 }

@@ -7,6 +7,7 @@ import {
   filterCommunityPosts,
   filterCourses,
   gradeQuiz,
+  mergeDefaultCourses,
   type CommunityPost,
   type CourseItem,
   type QuizQuestion,
@@ -178,4 +179,78 @@ test('filterCourses and filterCommunityPosts hide moderated posts and filter cle
   ];
   assert.equal(filterCommunityPosts(posts, {}).length, 1);
   assert.equal(filterCommunityPosts(posts, { includeHidden: true }).length, 2);
+});
+
+test('filterCourses filters by gradeLevel 7-12 and mergeDefaultCourses backfills new defaults safely', () => {
+  const existing: CourseItem[] = [
+    {
+      id: 'c1',
+      slug: 'grade7-math',
+      titleEn: 'Custom Edited Grade 7 Math',
+      titleKm: 'គណិតថ្នាក់ទី ៧ កែសម្រួល',
+      descriptionEn: 'Numbers',
+      descriptionKm: 'ចំនួន',
+      subject: 'math',
+      level: 'Beginner',
+      isPremium: false,
+      teacherId: 't1',
+      teacherName: 'Sokha',
+      rating: 4.9,
+      enrolledCount: 50,
+      lessons: [
+        {
+          id: 'l1',
+          courseId: 'c1',
+          order: 1,
+          titleEn: 'Integers',
+          titleKm: 'ចំនួនគត់រ៉ឺឡាទីប',
+          type: 'text',
+          durationMinutes: 10,
+          objectivesEn: [],
+          objectivesKm: [],
+          contentEn: 'Body',
+          contentKm: 'ខ្លឹមសារ',
+        },
+      ],
+      quiz: [],
+    },
+  ];
+  const defaults: CourseItem[] = [
+    {
+      ...existing[0],
+      titleEn: 'Default Title',
+      gradeLevel: 7,
+      lessons: [
+        {
+          ...existing[0].lessons[0],
+          exercises: [
+            {
+              id: 'ex1',
+              questionEn: 'Compute -3 + 7',
+              questionKm: 'គណនា -3 + 7',
+              answerEn: '4',
+              answerKm: '៤',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      ...existing[0],
+      id: 'c12',
+      slug: 'grade12-calc',
+      titleEn: 'Grade 12 Calculus',
+      titleKm: 'កាល់គុលថ្នាក់ទី ១២',
+      gradeLevel: 12,
+      lessons: [],
+    },
+  ];
+
+  const merged = mergeDefaultCourses(existing, defaults);
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].titleEn, 'Custom Edited Grade 7 Math');
+  assert.equal(merged[0].gradeLevel, 7);
+  assert.equal(merged[0].lessons[0].exercises?.length, 1);
+  assert.equal(filterCourses(merged, { grade: 12 }).length, 1);
+  assert.equal(filterCourses(merged, { grade: 7 }).length, 1);
 });

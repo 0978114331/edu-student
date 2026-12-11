@@ -85,3 +85,31 @@ html {
 ::-webkit-scrollbar-thumb {
   @apply bg-slate-300 dark:bg-slate-700 rounded-full;
 }
+
+@keyframes eduFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes eduWaveUpDown {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+.animate-edu-float {
+  animation: eduFloat 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-edu-wave {
+  animation: eduWaveUpDown 2.8s ease-in-out infinite;
+  will-change: transform;
+}

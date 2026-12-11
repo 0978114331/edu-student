@@ -77,6 +77,7 @@ export const INITIAL_COURSES: CourseItem[] = [
     descriptionKm:
       'សិក្សាសមីការដឺក្រេទី១ អនុគមន៍ដឺក្រេទី២ ដេរីវេ និងតិចនិកដោះស្រាយលំហាត់ប្រឡងតាមជំហានច្បាស់លាស់។',
     subject: 'math',
+    gradeLevel: 12,
     level: 'Beginner',
     isPremium: false,
     teacherId: 'user-teacher-1',
@@ -106,6 +107,26 @@ export const INITIAL_COURSES: CourseItem[] = [
           '### Core Method\nWhen solving `ax + b = c`, subtract `b` from both sides, then divide by `a`.\n\n### Worked Example\n1. Start with `3x + 6 = 21`\n2. Subtract 6 → `3x = 15`\n3. Divide by 3 → `x = 5`',
         contentKm:
           '### គោលការណ៍ដោះស្រាយ\nសម្រាប់សមីការ `ax + b = c` ត្រូវបោះតម្លៃថេរ `b` ទៅអង្គទី២ រួចចែកនឹងមេគុណ `a`។\n\n### ឧទាហរណ៍\n1. `3x + 6 = 21`\n2. `3x = 21 - 6 = 15`\n3. `x = 15 ÷ 3 = 5`',
+        exercises: [
+          {
+            id: 'ex-m1-1',
+            questionEn: 'Solve for x: 5x - 10 = 25',
+            questionKm: 'ដោះស្រាយសមីការរក x៖ 5x - 10 = 25',
+            hintEn: 'Add 10 to both sides first, then divide by 5.',
+            hintKm: 'បូក ១០ សងខាងសមីការជាមុន រួចចែកនឹង ៥។',
+            answerEn: '5x = 25 + 10 = 35 → x = 35 / 5 = 7',
+            answerKm: '5x = 25 + 10 = 35 → x = 35 ÷ 5 = 7',
+          },
+          {
+            id: 'ex-m1-2',
+            questionEn: 'Solve for x: 2(x + 4) = 18',
+            questionKm: 'ដោះស្រាយសមីការ៖ 2(x + 4) = 18',
+            hintEn: 'Divide both sides by 2 first.',
+            hintKm: 'ចែកអង្គទាំងពីរនឹង ២ ជាមុនសិន។',
+            answerEn: 'x + 4 = 9 → x = 5',
+            answerKm: 'x + 4 = 9 → x = 5',
+          },
+        ],
       },
       {
         id: 'l-math-2',
@@ -187,6 +208,7 @@ export const INITIAL_COURSES: CourseItem[] = [
     descriptionKm:
       'រៀនអថេរ រង្វិលជុំ អនុគមន៍ និងការបង្កើតកម្មវិធីពិតៗជាមួយការណែនាំតាមជំហាន។',
     subject: 'cs',
+    gradeLevel: 10,
     level: 'Beginner',
     isPremium: false,
     teacherId: 'user-teacher-1',
@@ -258,6 +280,7 @@ export const INITIAL_COURSES: CourseItem[] = [
     descriptionKm:
       'ពង្រឹងទម្រង់ប្រយោគ កាលកិរិយាសព្ទ ការសរសេរកថាខណ្ឌ និងជំនាញសន្ទនាសម្រាប់អាហារូបករណ៍។',
     subject: 'english',
+    gradeLevel: 11,
     level: 'Beginner',
     isPremium: false,
     teacherId: 'user-teacher-1',
@@ -331,6 +354,7 @@ export const INITIAL_COURSES: CourseItem[] = [
     descriptionKm:
       'ស្វែងយល់ពីច្បាប់ចលនាញូតុន ថាមពល រស្មីសំយោគ និងរចនាសម្ព័ន្ធកោសិកា។',
     subject: 'science',
+    gradeLevel: 9,
     level: 'Intermediate',
     isPremium: false,
     teacherId: 'user-teacher-1',
@@ -378,6 +402,7 @@ export const INITIAL_COURSES: CourseItem[] = [
     descriptionKm:
       'សិក្សាស៊ីជម្រៅពីវិស្វកម្មប្រាសាទអង្គរ ប្រព័ន្ធធារាសាស្ត្រ និងឯកសារប្រវត្តិសាស្ត្រ។',
     subject: 'history',
+    gradeLevel: 11,
     level: 'Advanced',
     isPremium: true,
     teacherId: 'user-teacher-1',
@@ -425,6 +450,7 @@ export const INITIAL_COURSES: CourseItem[] = [
     descriptionKm:
       'ហ្វឹកហាត់គម្រោងតែងសេចក្តី ការវិភាគអត្ថបទ អក្ខរាវិរុទ្ធ និងសំណេរត្រៀមប្រឡងបាក់ឌុប។',
     subject: 'khmer',
+    gradeLevel: 12,
     level: 'Intermediate',
     isPremium: false,
     teacherId: 'user-teacher-1',
@@ -447,6 +473,15 @@ export const INITIAL_COURSES: CourseItem[] = [
           '### Standard Outline\n1. **Introduction (សេចក្តីផ្តើម)**: General context → Topic thesis\n2. **Body (តួសេចក្តី)**: Explanation, literary proof, evaluation\n3. **Conclusion (សេចក្តីបញ្ចប់)**: Summary + Personal reflection',
         contentKm:
           '### គម្រោងតែងសេចក្តី\n១. **សេចក្តីផ្តើម**： លំនាំបញ្ហា → ចំណូលបញ្ហា → ចំណោទបញ្ហា\n២. **តួសេចក្តី**： បកស្រាយតាមប្រធានបទ ភ្ជាប់អំណះអំណាង\n៣. **សេចក្តីបញ្ចប់**： សង្ខេបគំនិត និងមតិផ្ទាល់ខ្លួន',
+        exercises: [
+          {
+            id: 'ex-kh-1',
+            questionEn: 'Name the three main structural parts of a standard Khmer academic essay.',
+            questionKm: 'តើគម្រោងតែងសេចក្តីខ្មែរស្តង់ដារ មានប៉ុន្មានផ្នែកសំខាន់ៗ? ចូររៀបរាប់។',
+            answerEn: '1) Introduction, 2) Body, 3) Conclusion.',
+            answerKm: 'មាន ៣ ផ្នែក៖ ១) សេចក្តីផ្តើម ២) តួសេចក្តី ៣) សេចក្តីបញ្ចប់។',
+          },
+        ],
       },
     ],
     quiz: [
@@ -458,6 +493,127 @@ export const INITIAL_COURSES: CourseItem[] = [
         correctAnswer: 'true',
         explanationEn: 'Yes, introducing broad context prepares the reader for the thesis.',
         explanationKm: 'ពិត — លំនាំបញ្ហាជួយនាំអ្នកអានចូលទៅកាន់ប្រធានបទដោយរលូន។',
+      },
+    ],
+  },
+  {
+    id: 'course-g7-math',
+    slug: 'grade-7-integers-ratios',
+    titleEn: 'Grade 7 Math: Integers, Fractions & Ratios',
+    titleKm: 'គណិតវិទ្យា ថ្នាក់ទី ៧៖ ចំនួនគត់រ៉ឺឡាទីប ប្រភាគ និងផលធៀប',
+    descriptionEn:
+      'Build solid Grade 7 foundations in signed numbers, fraction operations, proportions, and basic geometry.',
+    descriptionKm:
+      'សិក្សាប្រមាណវិធីលើចំនួនគត់រ៉ឺឡាទីប ប្រភាគ ភាគរយ និងធរណីមាត្រមូលដ្ឋានសម្រាប់សិស្សថ្នាក់ទី ៧។',
+    subject: 'math',
+    gradeLevel: 7,
+    level: 'Beginner',
+    isPremium: false,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Mr. Khouv Chvea',
+    coverUrl: mathCover,
+    rating: 4.9,
+    enrolledCount: 1640,
+    lessons: [
+      {
+        id: 'l-g7-1',
+        courseId: 'course-g7-math',
+        order: 1,
+        titleEn: 'Adding & Subtracting Signed Integers',
+        titleKm: 'វិធីបូក និងដកចំនួនគត់រ៉ឺឡាទីប',
+        type: 'text',
+        durationMinutes: 14,
+        objectivesEn: ['Add positive and negative integers accurately on the number line'],
+        objectivesKm: ['ធ្វើប្រមាណវិធីបូក និងដកចំនួនវិជ្ជមាន និងអវិជ្ជមានបានត្រឹមត្រូវ'],
+        contentEn:
+          '### Sign Rules\n- Same sign: add magnitudes and keep the sign (`-4 + (-5) = -9`).\n- Opposite signs: subtract smaller magnitude from larger and keep the larger magnitude sign (`-8 + 3 = -5`).',
+        contentKm:
+          '### ក្បួនសញ្ញា\n- សញ្ញាដូចគ្នា៖ បូកតម្លៃដាច់ខាត រួចរក្សាសញ្ញារួម (`-4 + (-5) = -9`)។\n- សញ្ញាផ្ទុយគ្នា៖ ដកតម្លៃដាច់ខាតធំដោយតូច រួចយកសញ្ញាតាមតួធំ (`-8 + 3 = -5`)។',
+        exercises: [
+          {
+            id: 'ex-g7-1',
+            questionEn: 'Calculate: (-12) + 7 - (-4)',
+            questionKm: 'គណនា៖ (-12) + 7 - (-4)',
+            hintEn: 'Remember subtracting a negative is the same as adding positive: -(-4) = +4.',
+            hintKm: 'ដកចំនួនអវិជ្ជមានស្មើនឹងបូក៖ -(-4) = +4។',
+            answerEn: '(-12) + 7 = -5, then -5 + 4 = -1',
+            answerKm: '(-12) + 7 = -5 បន្ទាប់មក -5 + 4 = -1',
+          },
+          {
+            id: 'ex-g7-2',
+            questionEn: 'A notebook costs 4,000 Riel. With a 25% discount, what is the sale price?',
+            questionKm: 'សៀវភៅមួយក្បាលថ្លៃ ៤០០០ រៀល។ បើបញ្ចុះតម្លៃ ២៥% តើត្រូវបង់ប៉ុន្មានរៀល?',
+            answerEn: '25% of 4000 = 1000 → 4000 - 1000 = 3,000 Riel',
+            answerKm: '២៥% នៃ ៤០០០ គឺ ១០០០ → ៤០០០ - ១០០០ = ៣០០០ រៀល',
+          },
+        ],
+      },
+    ],
+    quiz: [
+      {
+        id: 'qg7-1',
+        type: 'fill',
+        questionEn: 'Compute (-9) + 14',
+        questionKm: 'គណនា (-9) + 14',
+        correctAnswer: '5|៥',
+        explanationEn: '14 - 9 = 5 (positive).',
+        explanationKm: '14 - 9 = 5។',
+      },
+    ],
+  },
+  {
+    id: 'course-g8-science',
+    slug: 'grade-8-chemistry-biology',
+    titleEn: 'Grade 8 Science: Atoms, Ecosystems & Health',
+    titleKm: 'វិទ្យាសាស្ត្រ ថ្នាក់ទី ៨៖ អាតូម ប្រព័ន្ធអេកូឡូស៊ី និងសុខភាព',
+    descriptionEn:
+      'Grade 8 guide to atomic structure, chemical mixtures vs compounds, plant photosynthesis, and ecosystems.',
+    descriptionKm:
+      'មេរៀនថ្នាក់ទី ៨ អំពីរចនាសម្ព័ន្ធអាតូម ល្បាយ និងសមាសធាតុ រស្មីសំយោគ និងបរិស្ថាន។',
+    subject: 'science',
+    gradeLevel: 8,
+    level: 'Beginner',
+    isPremium: false,
+    teacherId: 'user-teacher-1',
+    teacherName: 'Ms. Chan Sreynich',
+    coverUrl: heroStudentsCover,
+    rating: 4.8,
+    enrolledCount: 1120,
+    lessons: [
+      {
+        id: 'l-g8-1',
+        courseId: 'course-g8-science',
+        order: 1,
+        titleEn: 'Photosynthesis & Cellular Energy',
+        titleKm: 'រស្មីសំយោគ និងថាមពលរុក្ខជាតិ',
+        type: 'text',
+        durationMinutes: 15,
+        objectivesEn: ['Identify inputs (CO₂, Water, Sunlight) and outputs (Glucose, O₂)'],
+        objectivesKm: ['ស្គាល់ធាតុចូល និងផលិតផលនៃប្រតិកម្មរស្មីសំយោគ'],
+        contentEn:
+          '### Photosynthesis Equation\n`6 CO₂ + 6 H₂O + Sunlight → C₆H₁₂O₆ + 6 O₂`\nChlorophyll inside plant leaves captures sunlight energy.',
+        contentKm:
+          '### សមីការរស្មីសំយោគ\n`6 CO₂ + 6 H₂O + ពន្លឺព្រះអាទិត្យ → C₆H₁₂O₆ + 6 O₂`\nក្លរ៉ូភីលក្នុងស្លឹករុក្ខជាតិស្រូបយកពន្លឺដើម្បីបង្កើតគ្លុយកូស និងអុកស៊ីសែន។',
+        exercises: [
+          {
+            id: 'ex-g8-1',
+            questionEn: 'What gas do plants release during photosynthesis that humans breathe?',
+            questionKm: 'តើរុក្ខជាតិបញ្ចេញឧស្ម័នអ្វីក្នុងដំណើរការរស្មីសំយោគ ដែលមនុស្សត្រូវការដកដង្ហើម?',
+            answerEn: 'Oxygen gas (O₂).',
+            answerKm: 'ឧស្ម័នអុកស៊ីសែន (O₂)។',
+          },
+        ],
+      },
+    ],
+    quiz: [
+      {
+        id: 'qg8-1',
+        type: 'tf',
+        questionEn: 'Chlorophyll gives plant leaves their green color and absorbs light.',
+        questionKm: 'ក្លរ៉ូភីលផ្តល់ពណ៌បៃតងដល់ស្លឹកឈើ និងស្រូបពន្លឺព្រះអាទិត្យ។',
+        correctAnswer: 'true',
+        explanationEn: 'True — chlorophyll captures light energy for photosynthesis.',
+        explanationKm: 'ពិត — ក្លរ៉ូភីលស្រូបថាមពលពន្លឺសម្រាប់រស្មីសំយោគ។',
       },
     ],
   },

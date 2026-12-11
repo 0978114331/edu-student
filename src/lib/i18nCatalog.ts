@@ -72,6 +72,10 @@ export const TOOL_I18N_MAP: Record<string, BiText> = {
     nameKm: 'បង្កើតកាតរំលឹកមេរៀន AI',
     descKm: 'បម្លែងកំណត់ត្រាសិក្សា ទៅជាកាត Flashcards ងាយចងចាំ។',
   },
+  'ai-voice-report': {
+    nameKm: 'សង្ខេបរបាយការណ៍ពីសំឡេង AI',
+    descKm: 'ថត ឬផ្ទុកឯកសារសំឡេង ដើម្បីបំប្លែងជាអត្ថបទ និងសង្ខេបជារបាយការណ៍ស្អាតៗភ្លាមៗ។',
+  },
 };
 
 export const RESOURCE_I18N_MAP: Record<string, BiText> = {
@@ -123,6 +127,7 @@ export const CATEGORY_KM_MAP: Record<string, string> = {
   'Data Science': 'វិទ្យាសាស្ត្រទិន្នន័យ',
   Mathematics: 'គណិតវិទ្យា',
   Science: 'វិទ្យាសាស្ត្រ',
+  Audio: 'សំឡេង & របាយការណ៍',
   General: 'ទូទៅ',
 };
 
@@ -317,4 +322,18 @@ export function translateRoleLabel(role: string | null | undefined, lang: Langua
 export function translatePaymentDesc(name: string, fallbackEn: string, lang: Language): string {
   if (lang !== 'km') return fallbackEn;
   return PAYMENT_DESC_KM_MAP[name] ?? fallbackEn;
+}
+
+const KM_DIGITS = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
+export function toKhmerNumber(num: number): string {
+  return String(num)
+    .split('')
+    .map((ch) => (ch >= '0' && ch <= '9' ? KM_DIGITS[Number(ch)] : ch))
+    .join('');
+}
+
+export function translateGradeLevel(grade: number | undefined, lang: Language): string {
+  if (!grade) return '';
+  if (lang === 'km') return `ថ្នាក់ទី ${toKhmerNumber(grade)}`;
+  return `Grade ${grade}`;
 }

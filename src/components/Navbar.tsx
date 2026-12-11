@@ -216,7 +216,7 @@ export default function Navbar() {
           </div>
 
           {session ? (
-            <div ref={dropdownRef} className="relative">
+            <div ref={dropdownRef} className="hidden md:block relative">
               <button
                 type="button"
                 onClick={() => {
@@ -335,7 +335,7 @@ export default function Navbar() {
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="hidden md:flex items-center gap-1.5">
               <div ref={dropdownRef} className="relative">
                 <button
                   type="button"

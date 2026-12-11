@@ -66,6 +66,7 @@ function createInitialDb(): MockDatabase {
     { id: 'tool-14', name: 'AI Math Solver', slug: 'ai-math-solver', description: 'Solve equations and explain steps.', icon: 'Calculator', category: 'Study', is_pro: false, usage_limit_free: 10, price: 0, rating: 4.7, reviews_count: 610, created_at: baseTime },
     { id: 'tool-15', name: 'AI Quiz Generator', slug: 'ai-quiz-generator', description: 'Create quizzes from any topic.', icon: 'ListChecks', category: 'Study', is_pro: false, usage_limit_free: 8, price: 0, rating: 4.6, reviews_count: 230, created_at: baseTime },
     { id: 'tool-16', name: 'AI Flashcard Generator', slug: 'ai-flashcards', description: 'Turn notes into study flashcards.', icon: 'Layers', category: 'Study', is_pro: false, usage_limit_free: 8, price: 0, rating: 4.5, reviews_count: 190, created_at: baseTime },
+    { id: 'tool-17', name: 'AI Voice Report Summarizer', slug: 'ai-voice-report', description: 'Record or upload voice audio to transcribe and summarize into clean structured reports.', icon: 'Mic', category: 'Audio', is_pro: false, usage_limit_free: 10, price: 0, rating: 4.9, reviews_count: 145, created_at: baseTime },
   ];
 
   const resources: Resource[] = [
@@ -184,7 +185,17 @@ let memoryFallbackSession: Session | null = null;
 function loadDb(): MockDatabase {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as MockDatabase;
+    if (raw) {
+      const parsed = JSON.parse(raw) as MockDatabase;
+      const seedTools = createInitialDb().ai_tools;
+      const existingSlugs = new Set((parsed.ai_tools ?? []).map((t) => t.slug));
+      const missingTools = seedTools.filter((t) => !existingSlugs.has(t.slug));
+      if (missingTools.length > 0) {
+        parsed.ai_tools = [...(parsed.ai_tools ?? []), ...missingTools];
+        saveDb(parsed);
+      }
+      return parsed;
+    }
   } catch {
     // ignore storage errors
   }

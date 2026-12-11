@@ -398,6 +398,26 @@ const en: Dict = {
   'admin.courses': 'Courses',
   'admin.moderation': 'Moderation',
   'admin.system': 'System',
+
+  'courses.allGrades': 'All Grades',
+  'courses.exercisesTitle': 'Practice Exercises',
+  'courses.showAnswer': 'Show Answer & Solution',
+  'courses.hideAnswer': 'Hide Answer',
+  'courses.hint': 'Hint',
+  'courses.inlineAiTitle': 'Lesson AI Study Helper',
+  'courses.inlineAiPlaceholder': 'Ask anything about this lesson or exercise...',
+  'courses.inlineAiClose': 'Close AI Helper',
+  'community.seeMore': 'See more',
+  'community.seeLess': 'See less',
+  'community.viewAllComments': 'View all {count} comments',
+  'community.hideComments': 'Hide comments',
+  'chat.history': 'Chat History',
+  'chat.newChat': 'New Chat',
+  'chat.clearHistory': 'Clear All',
+  'chat.noHistory': 'No saved conversations yet.',
+  'chat.deleteHistory': 'Delete conversation',
+  'code.preview': 'Preview',
+  'code.code': 'Code',
 };
 
 const km: Dict = {
@@ -788,6 +808,26 @@ const km: Dict = {
   'admin.courses': 'វគ្គសិក្សា',
   'admin.moderation': 'ត្រួតពិនិត្យសហគមន៍',
   'admin.system': 'ប្រព័ន្ធ & PWA',
+
+  'courses.allGrades': 'គ្រប់ថ្នាក់ (៧-១២)',
+  'courses.exercisesTitle': 'លំហាត់អនុវត្ត',
+  'courses.showAnswer': 'បង្ហាញចម្លើយ & ដំណោះស្រាយ',
+  'courses.hideAnswer': 'លាក់ចម្លើយ',
+  'courses.hint': 'គន្លឹះ',
+  'courses.inlineAiTitle': 'ជំនួយការ AI ក្នុងមេរៀននេះ',
+  'courses.inlineAiPlaceholder': 'សួរ AI អំពីមេរៀន ឬលំហាត់នេះភ្លាមៗ...',
+  'courses.inlineAiClose': 'បិទជំនួយការ AI',
+  'community.seeMore': 'មើលបន្ថែម',
+  'community.seeLess': 'បង្ហាញតិច',
+  'community.viewAllComments': 'មើលមតិទាំងអស់ ({count})',
+  'community.hideComments': 'បិទមតិ',
+  'chat.history': 'ប្រវត្តិសន្ទនា',
+  'chat.newChat': 'សន្ទនាថ្មី',
+  'chat.clearHistory': 'លុបទាំងអស់',
+  'chat.noHistory': 'មិនទាន់មានប្រវត្តិសន្ទនាទេ។',
+  'chat.deleteHistory': 'លុបប្រវត្តិសន្ទនានេះ',
+  'code.preview': 'មើលលទ្ធផល',
+  'code.code': 'កូដ',
 };
 
 const dictionaries: Record<Language, Dict> = { en, km };

@@ -246,19 +246,22 @@ export default function LandingPage() {
     },
   ];
 
-  const mobileSubjects = SUBJECTS.filter((s) =>
-    ['math', 'english', 'science', 'history'].includes(s.slug)
-  );
   const activeCommunityPosts = posts.filter((p) => p.status === 'active').slice(0, 3);
 
   return (
     <div className="pt-14 md:pt-16 pb-20 md:pb-0">
-      {/* MOBILE FIRST APP HERO — matches mobile screenshot reference */}
+      {/* MOBILE FIRST APP HERO */}
       <section className="md:hidden section pt-3 pb-4 space-y-3.5">
-        {/* Greeting Banner Card */}
+        {/* Greeting Banner Card with subtle background image */}
         <div className="relative rounded-2xl bg-gradient-to-r from-[#EEF5FF] via-[#E5F0FF] to-[#DBEAFE] dark:from-brand-950/70 dark:via-slate-900 dark:to-slate-900 border border-brand-100 dark:border-brand-900/50 p-4 overflow-hidden">
-          <div className="relative z-10 pr-20">
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+          <img
+            src="/assets/aistudio/image_2ab57d82.png"
+            alt={isKm ? 'ផ្ទៃរូបភាពស្វាគមន៍ EDU' : 'EDU Learning Visual'}
+            className="absolute inset-0 w-full h-full object-cover opacity-20 dark:opacity-15 pointer-events-none select-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#EEF5FF]/90 via-[#E5F0FF]/75 to-transparent dark:from-slate-950/90 dark:via-slate-900/75 dark:to-transparent pointer-events-none" />
+          <div className="relative z-10 pr-16">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
               {profile?.full_name
                 ? isKm
                   ? `សួស្តី ${profile.full_name.split(' ')[0]}! 👋`
@@ -269,11 +272,6 @@ export default function LandingPage() {
               {t('mobile.question')}
             </h1>
           </div>
-          <img
-            src={heroStudentsImg}
-            alt={isKm ? 'សិស្សកំពុងសិក្សា' : 'Students studying'}
-            className="absolute right-0 top-0 h-full w-24 object-cover opacity-25 dark:opacity-20 pointer-events-none"
-          />
         </div>
 
         {/* Rounded Mobile Search Pill */}
@@ -287,30 +285,30 @@ export default function LandingPage() {
           />
           <button
             type="submit"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold min-h-[36px]"
           >
             {t('common.search')}
           </button>
         </form>
 
-        {/* Bright Cobalt AI Tutor Hero Card */}
-        <div className="rounded-3xl bg-gradient-to-br from-[#2475F5] to-[#1A5CD8] text-white p-5 shadow-lg shadow-brand-600/25 flex items-center justify-between gap-3 overflow-hidden">
-          <div className="flex-1 min-w-0">
-            <h2 className="text-base font-extrabold leading-snug">
+        {/* Bright Cobalt AI Tutor Hero Card with lively animated welcoming robot & copy */}
+        <div className="rounded-3xl bg-gradient-to-br from-[#2475F5] to-[#1A5CD8] text-white p-5 shadow-lg shadow-brand-600/25 flex items-center justify-between gap-3 overflow-hidden relative">
+          <div className="flex-1 min-w-0 relative z-10">
+            <h2 className="text-base font-extrabold leading-snug animate-edu-wave">
               {t('mobile.aiBannerTitle')}
             </h2>
-            <p className="text-xs text-blue-100 mt-1 line-clamp-2">
+            <p className="text-xs text-blue-100 mt-1 line-clamp-2 animate-edu-wave">
               {isKm ? 'សួរ AI Tutor ដោះស្រាយលំហាត់ និងពន្យល់មេរៀន 24/7' : 'Instant step-by-step AI study help 24/7'}
             </p>
             <Link
               to="/assistant"
-              className="mt-3.5 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-brand-700 text-xs font-extrabold shadow-sm hover:bg-blue-50 transition"
+              className="mt-3.5 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-brand-700 text-xs font-extrabold shadow-sm hover:bg-blue-50 transition min-h-[38px]"
             >
               {t('mobile.aiBannerCta')}
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white/15 shrink-0 border border-white/25 shadow-md">
+          <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white/15 shrink-0 border border-white/25 shadow-md animate-edu-float relative z-10">
             <img
               src={mascotAiTutorImg}
               alt={isKm ? 'រូបតំណាង AI Tutor របស់ EDU' : 'EDU AI Tutor Mascot'}
@@ -319,15 +317,18 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* 4-Column Subject Quick Tiles */}
-        <div className="grid grid-cols-4 gap-2">
-          {mobileSubjects.map((sub) => {
+        {/* Horizontal Left/Right Swipeable All-Subjects Strip */}
+        <div
+          aria-label={t('hero.subjectsTitle')}
+          className="flex items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1.5 -mx-1 px-1"
+        >
+          {SUBJECTS.map((sub) => {
             const Icon = SUBJECT_ICON_MAP[sub.slug];
             return (
               <Link
                 key={sub.slug}
                 to={`/courses?subject=${sub.slug}`}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-2.5 flex flex-col items-center text-center shadow-sm hover:border-brand-400 transition"
+                className="min-w-[92px] sm:min-w-[104px] shrink-0 snap-start rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-2.5 flex flex-col items-center text-center shadow-sm hover:border-brand-400 transition"
               >
                 <div className={`grid place-items-center w-10 h-10 rounded-xl ${sub.accentBg} ${sub.accentText} mb-1.5`}>
                   <Icon className="w-5 h-5" />
@@ -335,7 +336,7 @@ export default function LandingPage() {
                 <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100 leading-tight line-clamp-1">
                   {sub.nameKm}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight line-clamp-1">
                   {sub.nameEn}
                 </span>
               </Link>
@@ -493,96 +494,60 @@ export default function LandingPage() {
         </section>
       )}
 
-      {/* EDU Key Highlights & Study Subjects Split Grid (matches mockup) */}
+      {/* EDU Key Highlights (removed duplicate Study Subjects block per mobile UX) */}
       <section className="section py-8 md:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 card p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-amber-500" />
-                {t('hero.highlightsTitle')}
-              </h2>
-              <Link to="/tools" className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline">
-                {t('common.viewAll')}
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {eduHighlights.map((h) => {
-                const Icon = h.icon;
-                return (
-                  <Link
-                    key={h.titleEn}
-                    to={h.to}
-                    className="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-3.5 text-center hover:border-brand-300 dark:hover:border-brand-700 transition flex flex-col items-center"
-                  >
-                    <div className={`grid place-items-center w-10 h-10 rounded-xl ${h.tone} mb-2`}>
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                      {isKm ? h.titleKm : h.titleEn}
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isKm ? h.subKm : h.subEn}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+        <div className="card p-5 sm:p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-amber-500" />
+              {t('hero.highlightsTitle')}
+            </h2>
+            <Link to="/tools" className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline">
+              {t('common.viewAll')}
+            </Link>
           </div>
-
-          <div className="lg:col-span-5 card p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-brand-600" />
-                {t('hero.subjectsTitle')}
-              </h2>
-              <Link
-                to="/courses"
-                className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline"
-              >
-                {t('common.viewAll')} <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {SUBJECTS.map((sub) => {
-                const Icon = SUBJECT_ICON_MAP[sub.slug];
-                return (
-                  <Link
-                    key={sub.slug}
-                    to={`/courses?subject=${sub.slug}`}
-                    className="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-3.5 text-center hover:border-brand-300 dark:hover:border-brand-700 transition flex flex-col items-center"
-                  >
-                    <div className={`grid place-items-center w-11 h-11 rounded-xl ${sub.accentBg} ${sub.accentText} mb-2`}>
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                      {isKm ? sub.nameKm : sub.nameEn}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {eduHighlights.map((h) => {
+              const Icon = h.icon;
+              return (
+                <Link
+                  key={h.titleEn}
+                  to={h.to}
+                  className="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-3.5 text-center hover:border-brand-300 dark:hover:border-brand-700 transition flex flex-col items-center"
+                >
+                  <div className={`grid place-items-center w-10 h-10 rounded-xl ${h.tone} mb-2`}>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    {isKm ? h.titleKm : h.titleEn}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {isKm ? h.subKm : h.subEn}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Featured Courses Preview */}
+      {/* Featured Courses Preview — 2 columns on mobile */}
       <section className="section py-8">
-        <div className="flex items-end justify-between mb-6">
+        <div className="flex items-end justify-between mb-5 gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">
               {t('courses.title')}
             </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold mt-1">
+            <h2 className="text-xl sm:text-3xl font-extrabold mt-1">
               {isKm ? 'វគ្គសិក្សាពេញនិយមសម្រាប់អ្នក' : 'Structured Courses'}
             </h2>
           </div>
-          <Link to="/courses" className="btn-outline !py-2 !px-3.5 text-xs sm:text-sm">
+          <Link to="/courses" className="btn-outline !py-2 !px-3.5 text-xs sm:text-sm shrink-0">
             {t('common.viewAll')} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {courses.slice(0, 3).map((course) => {
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
+          {courses.slice(0, 4).map((course) => {
             const prog = computeCourseProgress(course.lessons, userProgress.completedLessonIds);
             return (
               <Link
@@ -591,7 +556,7 @@ export default function LandingPage() {
                 className="card overflow-hidden flex flex-col group"
               >
                 {course.coverUrl && (
-                  <div className="h-40 overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  <div className="h-28 sm:h-40 overflow-hidden bg-slate-100 dark:bg-slate-800">
                     <img
                       src={course.coverUrl}
                       alt={isKm ? course.titleKm : course.titleEn}
@@ -599,19 +564,19 @@ export default function LandingPage() {
                     />
                   </div>
                 )}
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="text-xs font-semibold text-brand-600 dark:text-brand-400">
-                    {translateCourseLevel(course.level, lang)} · {course.lessons.length} {t('courses.lessonsCount')} · {course.isPremium ? t('common.pro') : t('common.free')}
+                <div className="p-3 sm:p-5 flex-1 flex flex-col">
+                  <div className="text-[11px] sm:text-xs font-semibold text-brand-600 dark:text-brand-400 line-clamp-1">
+                    {translateCourseLevel(course.level, lang)} · {course.lessons.length} {t('courses.lessonsCount')}
                   </div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mt-1 line-clamp-1">
+                  <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 mt-1 line-clamp-2">
                     {isKm ? course.titleKm : course.titleEn}
                   </h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 flex-1">
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 flex-1">
                     {isKm ? course.descriptionKm : course.descriptionEn}
                   </p>
-                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    <span>{course.teacherName}</span>
-                    <span className="text-brand-600 dark:text-brand-400">
+                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 gap-1">
+                    <span className="truncate">{course.teacherName}</span>
+                    <span className="text-brand-600 dark:text-brand-400 shrink-0">
                       {prog.completedCount > 0 ? `${prog.percentage}%` : t('courses.enrollNow')} →
                     </span>
                   </div>

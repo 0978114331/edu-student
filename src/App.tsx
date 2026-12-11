@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
@@ -7,6 +8,7 @@ import { EducationProvider } from '@/context/EducationContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BottomNav from '@/components/BottomNav';
+import FloatingAiTutor from '@/components/FloatingAiTutor';
 import { PWAConnectivityAndUpdate } from '@/components/PWAControls';
 import LandingPage from '@/pages/LandingPage';
 import CoursesPage from '@/pages/CoursesPage';
@@ -24,12 +26,30 @@ import AuthPage from '@/pages/AuthPage';
 import DashboardPage from '@/pages/DashboardPage';
 import AdminDashboardPage from '@/pages/AdminDashboardPage';
 
+function ScrollToTop() {
+  const { pathname, search, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname, search, hash]);
+
+  return null;
+}
+
 function AppShell() {
   const { pathname } = useLocation();
   const isWorkspaceRoute = pathname === '/assistant' || pathname.startsWith('/tools/');
 
   return (
     <div className="min-h-screen flex flex-col">
+      <ScrollToTop />
       <Navbar />
       <main className="flex-1 flex flex-col">
         <Routes>
@@ -52,6 +72,7 @@ function AppShell() {
         </Routes>
       </main>
       {!isWorkspaceRoute && <Footer />}
+      <FloatingAiTutor />
       <BottomNav />
       <PWAConnectivityAndUpdate />
     </div>

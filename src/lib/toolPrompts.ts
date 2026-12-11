@@ -32,6 +32,13 @@ export function getToolStarterPrompts(slug: string, isKm: boolean): string[] {
           'ដកស្រង់គំនិតសំខាន់ៗ និងពាក្យគន្លឹះពីអត្ថបទនេះ',
           'បង្កើតសំណួរស្រាវជ្រាវ ៥ ចំណុចសម្រាប់ប្រធានបទបច្ចេកវិទ្យា',
         ];
+      case 'ai-voice-report':
+        return [
+          'សង្ខេបសំឡេងកិច្ចប្រជុំ ឬបាឋកថាដែលខ្ញុំបានថត ទៅជារបាយការណ៍ផ្លូវការមានចំណុចសំខាន់ៗ',
+          'ដកស្រង់សេចក្តីសម្រេច និងកិច្ចការត្រូវធ្វើបន្ត (Action Items) ពីកំណត់ត្រាសំឡេងនេះ',
+          'រៀបចំរបាយការណ៍សិក្សាសង្ខេបជាភាសាខ្មែរ និងអង់គ្លេសពីឯកសារសំឡេង',
+          'បំប្លែងសំឡេងបង្រៀនរបស់គ្រូទៅជាចំណុចមេរៀនងាយទន្ទេញ',
+        ];
       case 'ai-quiz-generator':
       case 'ai-flashcards':
         return [
@@ -96,6 +103,13 @@ export function getToolStarterPrompts(slug: string, isKm: boolean): string[] {
         'Create a structured research outline on AI in education',
         'Extract key definitions, themes, and questions from this text',
         'Compare pros and cons of two study approaches in a clean summary',
+      ];
+    case 'ai-voice-report':
+      return [
+        'Summarize my recorded voice note into an Executive Summary, Key Points, and Action Items',
+        'Turn this lecture audio recording into structured study report notes with headings',
+        'Extract decisions, deadlines, and responsibilities from the uploaded meeting audio',
+        'Create a bilingual Khmer & English report summary from this voice transcript',
       ];
     case 'ai-quiz-generator':
     case 'ai-flashcards':

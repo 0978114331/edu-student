@@ -20,6 +20,7 @@ test('highlightLine tokenizes HTML tags, attributes, and strings', () => {
 
 test('isBrowserRunnableLanguage classifies web vs compiled/script languages', () => {
   assert.equal(isBrowserRunnableLanguage('html'), 'html');
+  assert.equal(isBrowserRunnableLanguage('svg'), 'html');
   assert.equal(isBrowserRunnableLanguage('js'), 'js');
   assert.equal(isBrowserRunnableLanguage('css'), 'css');
   assert.equal(isBrowserRunnableLanguage('cpp'), 'ai');

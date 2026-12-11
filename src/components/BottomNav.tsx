@@ -53,7 +53,12 @@ export default function BottomNav() {
 
   const tabs = [
     { to: '/', label: t('nav.home'), icon: Home, active: pathname === '/' },
-    { to: '/assistant', label: t('nav.aiTutor'), icon: Bot, active: pathname === '/assistant' },
+    {
+      to: '/tools',
+      label: t('nav.tools'),
+      icon: Wrench,
+      active: pathname === '/tools',
+    },
     {
       to: '/courses',
       label: t('nav.courses'),
@@ -261,9 +266,9 @@ export default function BottomNav() {
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden mb-4">
               <SheetLink
-                to="/tools"
-                icon={Wrench}
-                label={t('nav.tools')}
+                to="/assistant"
+                icon={Bot}
+                label={t('nav.aiTutor')}
                 onSelect={() => setMenuOpen(false)}
               />
               <SheetLink

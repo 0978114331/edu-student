@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Sparkles,
   Trash2,
@@ -10,6 +11,9 @@ import {
   FileText,
   Image as ImageIcon,
   ArrowUp,
+  History,
+  Plus,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
@@ -21,6 +25,15 @@ import {
   type ChatAttachment,
 } from '@/lib/fileAttachments';
 import { formatFriendlyAiError } from '@/lib/toolPrompts';
+import {
+  clearChatHistoryStorage,
+  deleteChatSession,
+  loadChatHistory,
+  saveChatHistory,
+  upsertChatSession,
+  type ChatHistoryMessage,
+  type ChatSession,
+} from '@/lib/chatHistory';
 import FormattedMessage from '@/components/FormattedMessage';
 import { AttachmentPreviewList, AttachmentTriggerButton } from '@/components/AttachmentBar';
 import VoiceInputButton from '@/components/VoiceInputButton';
@@ -45,9 +58,14 @@ const SUGGESTIONS_KM = [
   'តើអ្នកអាចប្រាប់ខ្ញុំអំពីការរៀន មុខវិជ្ជា IT បានដែរឬទេ',
 ];
 
+function createSessionId(): string {
+  return `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 export default function AssistantPage() {
   const { session } = useAuth();
-  const { lang } = useLang();
+  const { lang, t } = useLang();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [messages, setMessages] = useState<UiChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
@@ -60,9 +78,14 @@ export default function AssistantPage() {
   } | null>(null);
   const [copiedMsgIdx, setCopiedMsgIdx] = useState<number | null>(null);
 
+  const [historySessions, setHistorySessions] = useState<ChatSession[]>(() => loadChatHistory());
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => createSessionId());
+  const [historyOpen, setHistoryOpen] = useState(false);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const initialQueryHandledRef = useRef(false);
 
   const isKm = lang === 'km';
   const suggestions = isKm ? SUGGESTIONS_KM : SUGGESTIONS_EN;
@@ -83,6 +106,45 @@ export default function AssistantPage() {
       abortRef.current?.abort();
     };
   }, []);
+
+  // Auto-save finished conversations to localStorage
+  useEffect(() => {
+    if (loading || messages.length === 0) return;
+    const hasCompletedContent = messages.some(
+      (m) => m.content.trim().length > 0 || (m.attachments && m.attachments.length > 0)
+    );
+    if (!hasCompletedContent) return;
+
+    const historyMessages: ChatHistoryMessage[] = messages
+      .filter((m) => m.content.trim().length > 0 || (m.attachments && m.attachments.length > 0))
+      .map((m, idx) => ({
+        id: `${activeSessionId}-m-${idx}`,
+        role: m.role,
+        content: m.content,
+        attachmentNames: m.attachments?.map((a) => a.name),
+      }));
+
+    if (historyMessages.length === 0) return;
+    setHistorySessions((prev) => {
+      const next = upsertChatSession(prev, {
+        id: activeSessionId,
+        messages: historyMessages,
+      });
+      saveChatHistory(next);
+      return next;
+    });
+  }, [messages, loading, activeSessionId]);
+
+  // Support optional ?q=... prompt query param
+  useEffect(() => {
+    if (initialQueryHandledRef.current) return;
+    const qParam = searchParams.get('q');
+    if (qParam && qParam.trim()) {
+      initialQueryHandledRef.current = true;
+      setSearchParams({}, { replace: true });
+      send(qParam.trim());
+    }
+  }, [searchParams]);
 
   async function send(
     text: string,
@@ -188,12 +250,47 @@ export default function AssistantPage() {
     send(lastFailedTurn.prompt, lastFailedTurn.attachments, base);
   }
 
-  function clearConversation() {
+  function startNewChat() {
     abortRef.current?.abort();
     setMessages([]);
     setAttachments([]);
     setError(null);
     setLastFailedTurn(null);
+    setActiveSessionId(createSessionId());
+    setHistoryOpen(false);
+  }
+
+  function openSavedSession(saved: ChatSession) {
+    abortRef.current?.abort();
+    setActiveSessionId(saved.id);
+    setMessages(
+      saved.messages.map((m) => ({
+        role: m.role,
+        content: m.content,
+      }))
+    );
+    setAttachments([]);
+    setError(null);
+    setLastFailedTurn(null);
+    setHistoryOpen(false);
+  }
+
+  function handleDeleteHistoryItem(sessionId: string) {
+    setHistorySessions((prev) => {
+      const next = deleteChatSession(prev, sessionId);
+      saveChatHistory(next);
+      return next;
+    });
+    if (sessionId === activeSessionId) {
+      setMessages([]);
+      setActiveSessionId(createSessionId());
+    }
+  }
+
+  function handleClearAllHistory() {
+    clearChatHistoryStorage();
+    setHistorySessions([]);
+    setHistoryOpen(false);
   }
 
   async function handleCopyMessage(idx: number, content: string) {
@@ -206,12 +303,8 @@ export default function AssistantPage() {
     }
   }
 
-  async function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setIsDragging(false);
-    const files = Array.from(e.dataTransfer.files ?? []);
+  async function appendFiles(files: File[]) {
     if (files.length === 0) return;
-
     const remaining = MAX_ATTACHMENTS - attachments.length;
     if (remaining <= 0) {
       setError(
@@ -231,7 +324,31 @@ export default function AssistantPage() {
       }
     }
     if (loaded.length > 0) {
+      setError(null);
       setAttachments((prev) => [...prev, ...loaded]);
+    }
+  }
+
+  async function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setIsDragging(false);
+    await appendFiles(Array.from(e.dataTransfer.files ?? []));
+  }
+
+  async function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const pastedImages: File[] = [];
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          pastedImages.push(file);
+        }
+      }
+    }
+    if (pastedImages.length > 0) {
+      e.preventDefault();
+      await appendFiles(pastedImages);
     }
   }
 
@@ -261,16 +378,33 @@ export default function AssistantPage() {
             </div>
           </div>
 
-          {messages.length > 0 && (
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={clearConversation}
+              onClick={() => setHistoryOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              aria-label={t('chat.history')}
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{isKm ? 'សន្ទនាថ្មី' : 'New Chat'}</span>
+              <History className="w-3.5 h-3.5" />
+              <span>{t('chat.history')}</span>
+              {historySessions.length > 0 && (
+                <span className="rounded-full bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
+                  {historySessions.length}
+                </span>
+              )}
             </button>
-          )}
+
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-brand-600 text-white hover:bg-brand-700 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('chat.newChat')}</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -288,8 +422,8 @@ export default function AssistantPage() {
                 </h2>
                 <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-1.5 sm:mt-2 max-w-xl leading-relaxed">
                   {isKm
-                    ? 'សួរជាភាសាខ្មែរ ឬអង់គ្លេស សរសេរកូដមានពណ៌ និងដំណើរការផ្ទាល់ ឬភ្ជាប់រូបភាព និងឯកសារ PDF។'
-                    : 'Ask in Khmer or English, generate colorful runnable code, or upload images, PDFs, and code files.'}
+                    ? 'សួរជាភាសាខ្មែរ ឬអង់គ្លេស សរសេរកូដមានពណ៌ និងដំណើរការផ្ទាល់ ឬ Paste / ភ្ជាប់រូបភាព និងឯកសារ PDF។'
+                    : 'Ask in Khmer or English, generate live-previewable code, or paste / attach images and PDFs.'}
                 </p>
               </div>
 
@@ -451,6 +585,7 @@ export default function AssistantPage() {
               rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onPaste={handlePaste}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
@@ -459,10 +594,10 @@ export default function AssistantPage() {
               }}
               placeholder={
                 isKm
-                  ? 'សួរ ឬភ្ជាប់រូបភាព/ឯកសារនៅទីនេះ...'
+                  ? 'សួរ Paste រូបភាព (Ctrl+V) ឬភ្ជាប់ឯកសារនៅទីនេះ...'
                   : session
-                    ? 'Ask anything, or drop an image / PDF...'
-                    : 'Ask a question or attach an image / PDF...'
+                    ? 'Ask anything, paste an image (Ctrl+V), or drop a PDF...'
+                    : 'Ask a question, paste an image, or attach a PDF...'
               }
               className="w-full resize-none bg-transparent px-1.5 py-1 text-sm sm:text-[15px] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none min-h-[2.25rem] max-h-40 leading-relaxed"
             />
@@ -516,6 +651,104 @@ export default function AssistantPage() {
           </form>
         </div>
       </div>
+
+      {/* Conversation History Drawer / Modal */}
+      {historyOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex justify-end"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label={t('chat.history')}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <History className="w-4 h-4 text-brand-600 dark:text-brand-400" />
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  {t('chat.history')}
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                {historySessions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearAllHistory}
+                    className="rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  >
+                    {t('chat.clearHistory')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(false)}
+                  aria-label={isKm ? 'បិទ' : 'Close'}
+                  className="grid place-items-center w-8 h-8 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-brand-400/70 bg-brand-50/40 dark:bg-brand-950/25 px-4 py-2.5 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t('chat.newChat')}</span>
+              </button>
+
+              {historySessions.length === 0 ? (
+                <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                  {t('chat.noHistory')}
+                </div>
+              ) : (
+                historySessions.map((item) => {
+                  const isActive = item.id === activeSessionId && messages.length > 0;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`group flex items-start justify-between gap-2 rounded-2xl border p-3 transition-colors ${
+                        isActive
+                          ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30'
+                          : 'border-slate-200/80 dark:border-slate-800 hover:border-brand-300 dark:hover:border-slate-700'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openSavedSession(item)}
+                        className="flex-1 min-w-0 text-left"
+                      >
+                        <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                          {item.messages.length}{' '}
+                          {isKm ? 'សារ' : item.messages.length === 1 ? 'message' : 'messages'} ·{' '}
+                          {new Date(item.updatedAt).toLocaleDateString()}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteHistoryItem(item.id)}
+                        aria-label={`${t('chat.deleteHistory')} ${item.title}`}
+                        className="grid place-items-center w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

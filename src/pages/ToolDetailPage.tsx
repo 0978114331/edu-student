@@ -11,7 +11,9 @@ import {
   Heart,
   Image as ImageIcon,
   Info,
+  Loader2,
   Lock,
+  Mic,
   Presentation,
   RotateCcw,
   ShoppingCart,
@@ -19,6 +21,7 @@ import {
   Square,
   Star,
   Trash2,
+  Upload,
   X,
   Zap,
 } from 'lucide-react';
@@ -27,7 +30,12 @@ import { supabase } from '@/lib/supabase';
 import { getToolIcon } from '@/data/catalog';
 import { useAuth } from '@/context/AuthContext';
 import { useLang } from '@/context/LanguageContext';
-import { generateAiImage, streamAssistantChat, type AiChatMessage } from '@/lib/aiClient';
+import {
+  generateAiImage,
+  streamAssistantChat,
+  transcribeVoiceAudio,
+  type AiChatMessage,
+} from '@/lib/aiClient';
 import {
   formatFileSize,
   MAX_ATTACHMENTS,
@@ -103,10 +111,17 @@ export default function ToolDetailPage() {
   const [imageSize, setImageSize] = useState<'1024x1024' | '1536x1024' | '1024x1536'>('1024x1024');
   const [imageStyle, setImageStyle] = useState<string>('photorealistic');
   const [exportingPdfIdx, setExportingPdfIdx] = useState<number | null>(null);
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [voiceSeconds, setVoiceSeconds] = useState(0);
+  const [voiceProcessing, setVoiceProcessing] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -175,6 +190,11 @@ export default function ToolDetailPage() {
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      if (voiceTimerRef.current) window.clearInterval(voiceTimerRef.current);
+      if (voiceRecorderRef.current && voiceRecorderRef.current.state !== 'inactive') {
+        voiceRecorderRef.current.stop();
+      }
+      voiceStreamRef.current?.getTracks().forEach((tr) => tr.stop());
     };
   }, []);
 
@@ -410,12 +430,8 @@ export default function ToolDetailPage() {
     document.body.removeChild(a);
   }
 
-  async function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setIsDragging(false);
-    const files = Array.from(e.dataTransfer.files ?? []);
+  async function appendFiles(files: File[]) {
     if (files.length === 0) return;
-
     const remainingSlots = MAX_ATTACHMENTS - attachments.length;
     if (remainingSlots <= 0) {
       setError(
@@ -435,8 +451,145 @@ export default function ToolDetailPage() {
       }
     }
     if (loaded.length > 0) {
+      setError(null);
       setAttachments((prev) => [...prev, ...loaded]);
     }
+  }
+
+  async function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setIsDragging(false);
+    await appendFiles(Array.from(e.dataTransfer.files ?? []));
+  }
+
+  async function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    if (tool?.slug === 'ai-image-generator' || tool?.slug === 'ai-logo-generator') return;
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const pastedImages: File[] = [];
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) pastedImages.push(file);
+      }
+    }
+    if (pastedImages.length > 0) {
+      e.preventDefault();
+      await appendFiles(pastedImages);
+    }
+  }
+
+  async function transcribeAndSummarizeBlob(blob: Blob, mimeType: string) {
+    setVoiceProcessing(true);
+    setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(new Error('Failed to read audio file.'));
+        reader.readAsDataURL(blob);
+      });
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const res = await transcribeVoiceAudio({
+        audioBase64: base64,
+        mimeType: mimeType || 'audio/webm',
+        lang: isKm ? 'km-KH' : 'en-US',
+      });
+      const transcript = res.text.trim();
+      if (!transcript) {
+        throw new Error(
+          isKm
+            ? 'មិនអាចចាប់យកសំឡេងបានទេ។ សូមព្យាយាមថតឱ្យច្បាស់ជាងមុន។'
+            : 'No speech detected in the audio. Please try recording clearly.'
+        );
+      }
+      const prompt = isKm
+        ? `សូមសង្ខេបខ្លឹមសារពីសំឡេងខាងក្រោមទៅជារបាយការណ៍ផ្លូវការមានចំណុចសំខាន់ៗ សេចក្តីសម្រេច និងកិច្ចការបន្ត៖\n\n"${transcript}"`
+        : `Summarize this voice transcript into a structured report with Executive Summary, Key Points, Decisions, and Action Items:\n\n"${transcript}"`;
+      await sendPrompt(prompt);
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : 'Unable to transcribe voice report.';
+      setError(formatFriendlyAiError(raw, isKm));
+    } finally {
+      setVoiceProcessing(false);
+    }
+  }
+
+  async function toggleVoiceReportRecording() {
+    if (!session?.user) {
+      navigate('/login');
+      return;
+    }
+    if (voiceRecording) {
+      if (voiceTimerRef.current) {
+        window.clearInterval(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
+      voiceRecorderRef.current?.stop();
+      setVoiceRecording(false);
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError(
+        isKm
+          ? 'ឧបករណ៍របស់អ្នកមិនគាំទ្រការថតសំឡេងទេ។ សូមសាកល្បង Upload ឯកសារសំឡេងជំនួស។'
+          : 'Microphone recording is unavailable in this browser. Try uploading an audio file instead.'
+      );
+      return;
+    }
+
+    try {
+      setError(null);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceStreamRef.current = stream;
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        voiceStreamRef.current = null;
+        if (voiceTimerRef.current) {
+          window.clearInterval(voiceTimerRef.current);
+          voiceTimerRef.current = null;
+        }
+        const finalType = recorder.mimeType || 'audio/webm';
+        const blob = new Blob(chunks, { type: finalType });
+        if (blob.size > 0) {
+          void transcribeAndSummarizeBlob(blob, finalType);
+        }
+      };
+      voiceRecorderRef.current = recorder;
+      setVoiceSeconds(0);
+      setVoiceRecording(true);
+      recorder.start();
+      voiceTimerRef.current = window.setInterval(() => {
+        setVoiceSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      setError(
+        isKm
+          ? 'មិនអាចបើកមីក្រូហ្វូនបានទេ។ សូមពិនិត្យសិទ្ធិមីក្រូហ្វូន ឬ Upload ឯកសារសំឡេង។'
+          : 'Could not access microphone. Allow mic permissions or upload an audio file.'
+      );
+    }
+  }
+
+  async function handleAudioFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!session?.user) {
+      navigate('/login');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError(isKm ? 'ឯកសារសំឡេងត្រូវតែមានទំហំតូចជាង 10 MB។' : 'Audio file must be under 10 MB.');
+      return;
+    }
+    const inferredMime = file.type && file.type.startsWith('audio/') ? file.type : 'audio/mpeg';
+    await transcribeAndSummarizeBlob(file, inferredMime);
   }
 
   if (loading) {
@@ -469,6 +622,7 @@ export default function ToolDetailPage() {
   const isImageTool = tool.slug === 'ai-image-generator' || tool.slug === 'ai-logo-generator';
   const isPresentationTool = tool.slug === 'ai-presentation';
   const isMathTool = tool.slug === 'ai-math-solver';
+  const isVoiceReportTool = tool.slug === 'ai-voice-report';
   const isOpenAiPrimary = isImageTool || isPresentationTool || isMathTool;
 
   return (
@@ -910,6 +1064,63 @@ export default function ToolDetailPage() {
             </div>
           )}
 
+          {isVoiceReportTool && (
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200/80 dark:border-brand-800/60 bg-white/95 dark:bg-slate-900/95 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={running || voiceProcessing}
+                  onClick={toggleVoiceReportRecording}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    voiceRecording
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-brand-600 text-white hover:bg-brand-700'
+                  } disabled:opacity-50`}
+                >
+                  {voiceRecording ? (
+                    <>
+                      <Square className="w-3.5 h-3.5 fill-current" />
+                      <span>
+                        {isKm
+                          ? `បញ្ឈប់ និងសង្ខេប (${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, '0')})`
+                          : `Stop & Summarize (${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, '0')})`}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>{isKm ? 'ថតសំឡេងរបាយការណ៍' : 'Record Voice Report'}</span>
+                    </>
+                  )}
+                </button>
+
+                <input
+                  ref={audioInputRef}
+                  type="file"
+                  accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg"
+                  className="hidden"
+                  onChange={handleAudioFileUpload}
+                />
+                <button
+                  type="button"
+                  disabled={running || voiceRecording || voiceProcessing}
+                  onClick={() => audioInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-brand-400 disabled:opacity-50 transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isKm ? 'ផ្ទុកឯកសារសំឡេង (MP3/WAV)' : 'Upload Audio'}</span>
+                </button>
+              </div>
+
+              {voiceProcessing && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 dark:text-brand-400">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>{isKm ? 'កំពុងបំប្លែងសំឡេង...' : 'Transcribing audio...'}</span>
+                </span>
+              )}
+            </div>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -932,6 +1143,7 @@ export default function ToolDetailPage() {
               rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onPaste={handlePaste}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();

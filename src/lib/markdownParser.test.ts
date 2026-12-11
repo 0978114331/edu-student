@@ -60,3 +60,16 @@ test('cleanMathExpression strips LaTeX wrappers cleanly', () => {
     'Water + CO_2 → Glucose'
   );
 });
+
+test('parseInlineMarkdown auto-links bare URLs and keeps markdown links clickable', () => {
+  const segments = parseInlineMarkdown(
+    'Open https://maps.google.com/?q=Phnom+Penh, or visit [EDU](https://edu.example.com).'
+  );
+  assert.deepEqual(segments, [
+    { type: 'text', value: 'Open ' },
+    { type: 'link', label: 'https://maps.google.com/?q=Phnom+Penh', url: 'https://maps.google.com/?q=Phnom+Penh' },
+    { type: 'text', value: ', or visit ' },
+    { type: 'link', label: 'EDU', url: 'https://edu.example.com' },
+    { type: 'text', value: '.' },
+  ]);
+});

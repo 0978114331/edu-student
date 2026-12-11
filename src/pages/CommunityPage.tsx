@@ -58,6 +58,9 @@ export default function CommunityPage() {
     role: string;
     postsCount: number;
   } | null>(null);
+  const [expandedPosts, setExpandedPosts] = useState<Record<string, boolean>>({});
+  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
+  const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
 
   const visiblePosts = useMemo(
     () =>
@@ -306,20 +309,46 @@ export default function CommunityPage() {
                     </div>
                   </div>
 
-                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-3">
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-3 leading-snug">
                     {trPost.title}
                   </h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 whitespace-pre-wrap leading-relaxed">
-                    {trPost.content}
-                  </p>
+                  {(() => {
+                    const isLongPost = trPost.content.length > 180 || trPost.content.includes('\n');
+                    const isPostExpanded = Boolean(expandedPosts[post.id]);
+                    const visibleBody =
+                      isLongPost && !isPostExpanded
+                        ? `${trPost.content.slice(0, 175).trimEnd()}...`
+                        : trPost.content;
+                    return (
+                      <div className="mt-1.5">
+                        <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                          {visibleBody}
+                        </p>
+                        {isLongPost && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedPosts((prev) => ({
+                                ...prev,
+                                [post.id]: !prev[post.id],
+                              }))
+                            }
+                            className="mt-1 text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline min-h-[32px]"
+                          >
+                            {isPostExpanded ? t('community.seeLess') : t('community.seeMore')}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Actions */}
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3">
                       <button
                         type="button"
                         onClick={() => toggleLikePost(post.id)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold transition ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold transition min-h-[36px] ${
                           liked
                             ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40'
                             : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -328,14 +357,14 @@ export default function CommunityPage() {
                         <Heart className={`w-4 h-4 ${liked ? 'fill-rose-500' : ''}`} />
                         {post.likes.length}
                       </button>
-                      <span className="inline-flex items-center gap-1.5 text-slate-500 font-semibold">
+                      <span className="inline-flex items-center gap-1.5 text-slate-500 font-semibold px-1.5">
                         <MessageSquare className="w-4 h-4 text-brand-500" />
                         {post.comments.length}
                       </span>
                       <button
                         type="button"
                         onClick={() => toggleSavePost(post.id)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold transition ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold transition min-h-[36px] ${
                           saved
                             ? 'bg-brand-50 text-brand-600 dark:bg-brand-950/40'
                             : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -348,43 +377,86 @@ export default function CommunityPage() {
                     <button
                       type="button"
                       onClick={() => setReportingPost(post)}
-                      className="inline-flex items-center gap-1 text-slate-400 hover:text-amber-600 transition"
+                      className="inline-flex items-center gap-1 text-slate-400 hover:text-amber-600 transition min-h-[36px] px-2"
                     >
                       <Flag className="w-3.5 h-3.5" />
                       {t('community.report')}
                     </button>
                   </div>
 
-                  {/* Comments Thread */}
+                  {/* Comments Thread (clean surface without heavy vertical border stripe) */}
                   {post.comments.length > 0 && (
-                    <div className="mt-4 space-y-2.5 pl-3 border-l border-slate-200 dark:border-slate-700">
-                      {post.comments.map((cmt) => (
-                        <div key={cmt.id} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 text-xs">
-                          <div className="font-bold text-slate-900 dark:text-slate-100">
-                            {cmt.authorName}{' '}
-                            <span className="font-normal text-slate-400">
-                              · {translateRoleLabel(cmt.authorRole, lang)}
-                            </span>
+                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+                      {(expandedThreads[post.id] ? post.comments : post.comments.slice(0, 2)).map((cmt) => {
+                        const cmtBody = translateCommunityComment(cmt, lang);
+                        const isLongCmt = cmtBody.length > 135;
+                        const isCmtOpen = Boolean(expandedComments[cmt.id]);
+                        const shownCmt =
+                          isLongCmt && !isCmtOpen
+                            ? `${cmtBody.slice(0, 130).trimEnd()}...`
+                            : cmtBody;
+
+                        return (
+                          <div
+                            key={cmt.id}
+                            className="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 p-3 text-xs"
+                          >
+                            <div className="font-bold text-slate-900 dark:text-slate-100">
+                              {cmt.authorName}{' '}
+                              <span className="font-normal text-slate-400">
+                                · {translateRoleLabel(cmt.authorRole, lang)}
+                              </span>
+                            </div>
+                            <p className="text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                              {shownCmt}
+                            </p>
+                            {isLongCmt && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedComments((prev) => ({
+                                    ...prev,
+                                    [cmt.id]: !prev[cmt.id],
+                                  }))
+                                }
+                                className="mt-1 text-[11px] font-bold text-brand-600 dark:text-brand-400 hover:underline"
+                              >
+                                {isCmtOpen ? t('community.seeLess') : t('community.seeMore')}
+                              </button>
+                            )}
                           </div>
-                          <p className="text-slate-600 dark:text-slate-300 mt-1">
-                            {translateCommunityComment(cmt, lang)}
-                          </p>
-                        </div>
-                      ))}
+                        );
+                      })}
+                      {post.comments.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedThreads((prev) => ({
+                              ...prev,
+                              [post.id]: !prev[post.id],
+                            }))
+                          }
+                          className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline px-1 pt-0.5"
+                        >
+                          {expandedThreads[post.id]
+                            ? t('community.hideComments')
+                            : t('community.viewAllComments', { count: post.comments.length })}
+                        </button>
+                      )}
                     </div>
                   )}
 
                   {/* Quick Reply Box */}
-                  <form onSubmit={(e) => handleReplySubmit(e, post.id)} className="mt-3 flex gap-2">
+                  <form onSubmit={(e) => handleReplySubmit(e, post.id)} className="mt-3 flex items-center gap-2">
                     <input
                       value={replyDrafts[post.id] ?? ''}
                       onChange={(e) =>
                         setReplyDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
                       }
                       placeholder={isKm ? 'សរសេរចម្លើយជួយមិត្តភក្តិ...' : 'Write a helpful reply...'}
-                      className="input !py-2 text-xs flex-1"
+                      className="input !py-2 !min-h-[40px] text-xs flex-1 min-w-0"
                     />
-                    <button type="submit" className="btn-primary !py-2 !px-3.5 text-xs shrink-0">
+                    <button type="submit" className="btn-primary !py-2 !px-3.5 !min-h-[40px] text-xs shrink-0">
                       <Send className="w-3.5 h-3.5" />
                       {t('community.reply')}
                     </button>

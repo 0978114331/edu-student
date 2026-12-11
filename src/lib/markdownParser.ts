@@ -156,7 +156,7 @@ export function parseMarkdownBlocks(raw: string): MarkdownBlock[] {
 export function parseInlineMarkdown(text: string): InlineSegment[] {
   const segments: InlineSegment[] = [];
   const pattern =
-    /(\$\$[^$]+\$\$|\$[^$\n]+\$|`[^`\n]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+    /(\$\$[^$]+\$\$|\$[^$\n]+\$|`[^`\n]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>\]"']+)/g;
 
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -184,6 +184,24 @@ export function parseInlineMarkdown(text: string): InlineSegment[] {
       } else {
         segments.push({ type: 'text', value: token });
       }
+    } else if (/^https?:\/\//.test(token)) {
+      let cleanUrl = token;
+      let trailing = '';
+      while (/[.,;:!?)]$/.test(cleanUrl)) {
+        if (cleanUrl.endsWith(')') && (cleanUrl.match(/\(/g)?.length ?? 0) >= (cleanUrl.match(/\)/g)?.length ?? 0)) {
+          break;
+        }
+        trailing = cleanUrl.slice(-1) + trailing;
+        cleanUrl = cleanUrl.slice(0, -1);
+      }
+      if (cleanUrl.length > 'https://'.length) {
+        segments.push({ type: 'link', label: cleanUrl, url: cleanUrl });
+        if (trailing) {
+          segments.push({ type: 'text', value: trailing });
+        }
+      } else {
+        segments.push({ type: 'text', value: token });
+      }
     }
 
     lastIndex = match.index + token.length;
@@ -193,5 +211,16 @@ export function parseInlineMarkdown(text: string): InlineSegment[] {
     segments.push({ type: 'text', value: text.slice(lastIndex) });
   }
 
-  return segments;
+  // Merge adjacent text segments produced when trimming trailing punctuation from URLs
+  const merged: InlineSegment[] = [];
+  for (const seg of segments) {
+    const prev = merged[merged.length - 1];
+    if (seg.type === 'text' && prev && prev.type === 'text') {
+      prev.value += seg.value;
+    } else {
+      merged.push(seg);
+    }
+  }
+
+  return merged;
 }
