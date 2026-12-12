@@ -108,14 +108,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
-    if (!geminiReady && openAiReady) {
-      if (hasPdf) {
-        throw new OpenAiRequestError(
-          'PDF attachments require GEMINI_API_KEY. With OpenAI only, please paste text or attach an image/screenshot instead.',
-          400,
-          'PDF_REQUIRES_GEMINI'
-        );
-      }
+    if (!geminiReady && openAiReady && !hasPdf) {
       const output = await runOpenAiPrompt({
         input,
         attachments: body.attachments,
@@ -137,14 +130,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
       sendJson(res, 200, { output, engine: 'gemini', model: 'gemini-4-hydrogen' });
     } catch (geminiErr) {
-      if (!preferOpenAi && openAiReady && !hasPdf) {
+      if (openAiReady && !preferOpenAi && !hasPdf) {
         const output = await runOpenAiPrompt({
           input,
           attachments: body.attachments,
           systemInstruction: getToolSystemInstruction(slug, name, description, lang),
           model: 'gpt-4o',
         });
-        sendJson(res, 200, { output, engine: 'openai', model: 'gpt-4o' });
+        sendJson(res, 200, { output, engine: 'openai', model: 'gpt-4o', fallbackFrom: 'gemini' });
         return;
       }
       throw geminiErr;

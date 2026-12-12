@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Sparkles,
@@ -368,25 +368,25 @@ export default function AssistantPage() {
     >
       {/* Slim Header Bar */}
       <div className="shrink-0 border-b border-slate-200/70 dark:border-slate-800/80 bg-white/60 dark:bg-slate-950/60 backdrop-blur-md">
-        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => {
-                const idx = (window.history.state as { idx?: number } | null)?.idx;
-                if (typeof idx === 'number' && idx > 0) {
+                if (window.history.length > 1) {
                   navigate(-1);
                 } else {
                   navigate('/');
                 }
               }}
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 h-8 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 transition-colors shrink-0"
-              aria-label={isKm ? 'ត្រឡប់ក្រោយ' : 'Back'}
+              aria-label={isKm ? 'ត្រឡប់ក្រោយ' : 'Go back'}
               title={isKm ? 'ត្រឡប់ក្រោយ' : 'Back'}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0 whitespace-nowrap"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">{isKm ? 'ត្រឡប់ក្រោយ' : 'Back'}</span>
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{isKm ? 'ត្រឡប់' : 'Back'}</span>
             </button>
+
             <div className="grid place-items-center w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-accent-500 text-white shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
@@ -401,11 +401,11 @@ export default function AssistantPage() {
             <button
               type="button"
               onClick={() => setHistoryOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               aria-label={t('chat.history')}
             >
               <History className="w-3.5 h-3.5" />
-              <span>{t('chat.history')}</span>
+              <span className="hidden sm:inline">{t('chat.history')}</span>
               {historySessions.length > 0 && (
                 <span className="rounded-full bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
                   {historySessions.length}
@@ -417,7 +417,7 @@ export default function AssistantPage() {
               <button
                 type="button"
                 onClick={startNewChat}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-brand-600 text-white hover:bg-brand-700 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-brand-600 text-white hover:bg-brand-700 transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t('chat.newChat')}</span>

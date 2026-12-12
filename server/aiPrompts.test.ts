@@ -226,6 +226,14 @@ test('detectGroundingMode distinguishes maps, search, and non-grounded tools cle
     'search'
   );
   assert.equal(
+    detectGroundingMode([{ role: 'user', content: 'Write an HTML profile card with CSS' }]),
+    'none'
+  );
+  assert.equal(
+    detectGroundingMode([{ role: 'user', content: 'Analyze photosynthesis trends' }], 'ai-research'),
+    'search'
+  );
+  assert.equal(
     detectGroundingMode([{ role: 'user', content: 'Run this snippet' }], 'code-runner'),
     'none'
   );

@@ -23,12 +23,13 @@ export class OpenAiRequestError extends Error {
 }
 
 export function isOpenAiConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY?.trim());
+  const key = process.env.OPENAI_API_KEY?.trim();
+  return Boolean(key && key !== 'undefined' && key !== 'null');
 }
 
 function getOpenAiKey(): string {
   const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) {
+  if (!key || key === 'undefined' || key === 'null') {
     throw new OpenAiRequestError(
       'OpenAI API key is not configured yet. Please add OPENAI_API_KEY in Settings > Secrets or Vercel Environment Variables.',
       503,

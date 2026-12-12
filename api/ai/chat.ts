@@ -156,13 +156,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
 
       if (!geminiReady) {
-        if (openAiReady && hasPdf) {
-          throw new OpenAiRequestError(
-            'PDF attachments require GEMINI_API_KEY. With OpenAI only, please paste text or attach an image/screenshot instead.',
-            400,
-            'PDF_REQUIRES_GEMINI'
-          );
-        }
         throw new Error('GEMINI_API_KEY_MISSING');
       }
 
@@ -181,17 +174,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           }
           res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
         }
-        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-        res.end();
       } catch (geminiErr) {
-        if (!geminiMetaSent && !tryOpenAiFirst && openAiReady && !hasPdf) {
-          let fallbackOpenAiSent = false;
+        if (!geminiMetaSent && openAiReady && !tryOpenAiFirst && !hasPdf) {
+          let fallbackOpenAiYielded = false;
           for await (const chunk of streamOpenAiChat({
             messages,
             systemInstruction,
             model: 'gpt-4o',
           })) {
-            if (!fallbackOpenAiSent) {
+            if (!fallbackOpenAiYielded) {
               res.write(
                 `data: ${JSON.stringify({
                   engine: 'openai',
@@ -199,16 +190,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
                   fallbackFrom: 'gemini',
                 })}\n\n`
               );
-              fallbackOpenAiSent = true;
+              fallbackOpenAiYielded = true;
             }
             res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
           }
-          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-          res.end();
-          return;
+        } else {
+          throw geminiErr;
         }
-        throw geminiErr;
       }
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
     } catch (err) {
       const mapped = mapGeminiError(err);
       res.write(`data: ${JSON.stringify({ error: mapped.message, code: mapped.code })}\n\n`);

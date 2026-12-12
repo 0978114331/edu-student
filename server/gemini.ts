@@ -13,21 +13,7 @@ import {
 } from './aiPrompts.ts';
 
 const MODEL_CANDIDATES = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
-const TRANSCRIBE_MODEL_CANDIDATES = ['gemini-3.5-transcribe', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
-
-function isAuthOrConfigError(err: unknown): boolean {
-  const msg = (err instanceof Error ? err.message : String(err ?? '')).toUpperCase();
-  const status =
-    typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status?: unknown }).status === 'number'
-      ? (err as { status: number }).status
-      : undefined;
-  return (
-    msg.includes('GEMINI_API_KEY_MISSING') ||
-    msg.includes('API_KEY_INVALID') ||
-    msg.includes('PERMISSION_DENIED') ||
-    status === 403
-  );
-}
+const TRANSCRIBE_MODEL_CANDIDATES = ['gemini-3.5-transcribe', 'gemini-4-hydrogen'] as const;
 
 export interface ToolChatContext {
   slug: string;
@@ -67,8 +53,16 @@ async function runWithModelFallback<T>(
         if (!isRateLimitOrTransientError(err)) {
           throw err;
         }
+        const status =
+          typeof err === 'object' && err !== null && 'status' in err
+            ? (err as { status?: unknown }).status
+            : undefined;
+        // Move immediately to the next fallback model on explicit 429 quota errors
+        if (status === 429) {
+          break;
+        }
         if (attempt < maxAttempts) {
-          await new Promise((resolve) => setTimeout(resolve, 650 * attempt));
+          await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
         }
       }
     }
@@ -100,71 +94,62 @@ export async function* streamChatReply(
         ? [{ googleSearch: {} }]
         : undefined;
 
-  const toolsVariants: Array<typeof toolsConfig> = toolsConfig ? [toolsConfig, undefined] : [undefined];
+  const toolVariants: Array<typeof toolsConfig> = toolsConfig ? [toolsConfig, undefined] : [undefined];
+
   let yieldedAny = false;
   let accumulatedText = '';
   let latestChunks: GroundingChunkLike[] | undefined;
   let blockReason: string | undefined;
   let lastStreamError: unknown;
-  let activeToolsConfig = toolsConfig;
+  let resolvedToolsConfig: typeof toolsConfig = undefined;
 
-  for (const candidateTools of toolsVariants) {
-    activeToolsConfig = candidateTools;
+  for (const activeTools of toolVariants) {
     lastStreamError = undefined;
-
     for (let mIdx = 0; mIdx < MODEL_CANDIDATES.length; mIdx++) {
       const model = MODEL_CANDIDATES[mIdx];
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-          const stream = await ai.models.generateContentStream({
-            model,
-            contents,
-            config: {
-              systemInstruction,
-              ...(candidateTools ? { tools: candidateTools } : {}),
-            },
-          });
+      try {
+        const stream = await ai.models.generateContentStream({
+          model,
+          contents,
+          config: {
+            systemInstruction,
+            ...(activeTools ? { tools: activeTools } : {}),
+          },
+        });
 
-          for await (const chunk of stream) {
-            const c = chunk as GenerateContentResponse;
-            if (c.promptFeedback?.blockReason) {
-              blockReason = String(c.promptFeedback.blockReason);
-            }
-            const chunks = c.candidates?.[0]?.groundingMetadata?.groundingChunks as
-              | GroundingChunkLike[]
-              | undefined;
-            if (Array.isArray(chunks) && chunks.length > 0) {
-              latestChunks = chunks;
-            }
-            const text = extractResponseText(c);
-            if (text) {
-              yieldedAny = true;
-              accumulatedText += text;
-              yield text;
-            }
+        for await (const chunk of stream) {
+          const c = chunk as GenerateContentResponse;
+          if (c.promptFeedback?.blockReason) {
+            blockReason = String(c.promptFeedback.blockReason);
           }
-          lastStreamError = undefined;
-          break;
-        } catch (err) {
-          lastStreamError = err;
-          if (yieldedAny || isAuthOrConfigError(err)) {
-            throw err;
+          const chunks = c.candidates?.[0]?.groundingMetadata?.groundingChunks as
+            | GroundingChunkLike[]
+            | undefined;
+          if (Array.isArray(chunks) && chunks.length > 0) {
+            latestChunks = chunks;
           }
-          if (!isRateLimitOrTransientError(err)) {
-            break;
-          }
-          if (attempt < 2) {
-            await new Promise((resolve) => setTimeout(resolve, 650));
+          const text = extractResponseText(c);
+          if (text) {
+            yieldedAny = true;
+            accumulatedText += text;
+            yield text;
           }
         }
-      }
-
-      if (!lastStreamError) {
+        lastStreamError = undefined;
+        resolvedToolsConfig = activeTools;
         break;
+      } catch (err) {
+        lastStreamError = err;
+        if (yieldedAny) {
+          throw err;
+        }
+        if (!isRateLimitOrTransientError(err) && !activeTools) {
+          throw err;
+        }
       }
     }
 
-    if (!lastStreamError || yieldedAny) {
+    if (!lastStreamError) {
       break;
     }
   }
@@ -190,7 +175,7 @@ export async function* streamChatReply(
         contents,
         config: {
           systemInstruction,
-          ...(activeToolsConfig ? { tools: activeToolsConfig } : {}),
+          ...(resolvedToolsConfig ? { tools: resolvedToolsConfig } : {}),
         },
       })
     );
@@ -247,68 +232,39 @@ export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
-function normalizeAudioMimeType(rawMime: string): string {
-  const base = rawMime.split(';')[0].trim().toLowerCase();
-  if (!base || base === 'audio/x-m4a' || base === 'audio/m4a' || base === 'video/mp4') {
-    return base ? 'audio/mp4' : 'audio/webm';
-  }
-  if (base === 'audio/mp3') return 'audio/mpeg';
-  return base;
-}
-
 export async function transcribeAudioWithGemini(params: {
   audioBase64: string;
   mimeType: string;
   lang?: string;
 }): Promise<{ text: string; model: string }> {
   const ai = getClient();
-  const safeMime = normalizeAudioMimeType(params.mimeType);
+  const safeMime = params.mimeType.split(';')[0].trim() || 'audio/webm';
   const hint =
     params.lang === 'km' || params.lang === 'km-KH'
       ? 'Transcribe the spoken audio accurately in Khmer (or English if spoken in English). Return ONLY the exact transcribed text with no explanation or quotes.'
       : 'Transcribe the spoken audio accurately in its spoken language (English or Khmer). Return ONLY the exact transcribed text with no explanation or quotes.';
 
-  let lastError: unknown;
-  for (const candidateModel of TRANSCRIBE_MODEL_CANDIDATES) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model: candidateModel,
-          contents: {
-            parts: [
-              {
-                inlineData: {
-                  mimeType: safeMime,
-                  data: params.audioBase64,
-                },
+  const { result: response, model } = await runWithModelFallback(
+    (candidateModel) =>
+      ai.models.generateContent({
+        model: candidateModel,
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: safeMime,
+                data: params.audioBase64,
               },
-              { text: hint },
-            ],
-          },
-        });
-        const text = extractResponseText(response).trim();
-        if (text) {
-          return { text, model: candidateModel };
-        }
-        lastError = new Error('No speech detected in the audio.');
-        break;
-      } catch (err) {
-        lastError = err;
-        if (isAuthOrConfigError(err)) {
-          throw err;
-        }
-        if (!isRateLimitOrTransientError(err)) {
-          break;
-        }
-        if (attempt < 2) {
-          await new Promise((resolve) => setTimeout(resolve, 650));
-        }
-      }
-    }
-  }
+            },
+            { text: hint },
+          ],
+        },
+      }),
+    TRANSCRIBE_MODEL_CANDIDATES
+  );
 
-  if (lastError instanceof Error && lastError.message === 'No speech detected in the audio.') {
-    return { text: '', model: TRANSCRIBE_MODEL_CANDIDATES[0] };
-  }
-  throw lastError ?? new Error('Audio transcription failed.');
+  return {
+    text: extractResponseText(response).trim(),
+    model,
+  };
 }
