@@ -34,10 +34,10 @@ export function getToolStarterPrompts(slug: string, isKm: boolean): string[] {
         ];
       case 'ai-voice-report':
         return [
-          'សង្ខេបសំឡេងកិច្ចប្រជុំ ឬបាឋកថាដែលខ្ញុំបានថត ទៅជារបាយការណ៍ផ្លូវការមានចំណុចសំខាន់ៗ',
-          'ដកស្រង់សេចក្តីសម្រេច និងកិច្ចការត្រូវធ្វើបន្ត (Action Items) ពីកំណត់ត្រាសំឡេងនេះ',
-          'រៀបចំរបាយការណ៍សិក្សាសង្ខេបជាភាសាខ្មែរ និងអង់គ្លេសពីឯកសារសំឡេង',
-          'បំប្លែងសំឡេងបង្រៀនរបស់គ្រូទៅជាចំណុចមេរៀនងាយទន្ទេញ',
+          'សង្ខេបកំណត់ត្រាសំឡេងនេះជារបាយការណ៍ផ្លូវការ៖ "ថ្ងៃនេះក្រុមការងារបានពិភាក្សាអំពីគម្រោងកម្មវិធីសិក្សា EDU។ សេចក្តីសម្រេច៖ សុភាពនឹងបញ្ចប់ UI ថ្ងៃសុក្រ ហើយដារ៉ានឹងសាកល្បងប្រព័ន្ធ AI នៅថ្ងៃចន្ទ។"',
+          'ដកស្រង់សេចក្តីសម្រេច និង Action Items ពីសំឡេងបាឋកថា៖ "សប្តាហ៍ក្រោយយើងនឹងមានប្រឡងពាក់កណ្តាលឆមាសលើមេរៀនទី ១ ដល់ទី ៤។ សិស្សត្រូវដាក់កិច្ចការ PDF មុនម៉ោង ៥ ល្ងាចថ្ងៃព្រហស្បតិ៍។"',
+          'រៀបចំរបាយការណ៍សិក្សាសង្ខេបជាភាសាខ្មែរ និងអង់គ្លេសពីកំណត់ត្រាសំឡេង៖ "ការប្រជុំថ្ងៃនេះផ្តោតលើការបង្កើនល្បឿនគេហទំព័រ និងបន្ថែមមុខងារថតសំឡេងសម្រាប់សិស្ស។"',
+          'បំប្លែងសំឡេងបង្រៀនរបស់គ្រូទៅជាចំណុចមេរៀនងាយទន្ទេញ៖ "រស្មីសំយោគមានពីរដំណាក់កាលសំខាន់ៗ គឺប្រតិកម្មពន្លឺ និងវដ្តកាល់វិន ដែលបំប្លែងពន្លឺព្រះអាទិត្យទៅជាថាមពលគីមី។"',
         ];
       case 'ai-quiz-generator':
       case 'ai-flashcards':
@@ -106,10 +106,10 @@ export function getToolStarterPrompts(slug: string, isKm: boolean): string[] {
       ];
     case 'ai-voice-report':
       return [
-        'Summarize my recorded voice note into an Executive Summary, Key Points, and Action Items',
-        'Turn this lecture audio recording into structured study report notes with headings',
-        'Extract decisions, deadlines, and responsibilities from the uploaded meeting audio',
-        'Create a bilingual Khmer & English report summary from this voice transcript',
+        'Summarize this voice note into an Executive Summary, Key Points, and Action Items: "Team standup: Sopheap will finish the mobile UI by Friday, Dara will verify AI audio transcription on Monday, and launch is scheduled for next Wednesday."',
+        'Turn this lecture recording transcript into structured study notes: "Photosynthesis occurs in chloroplasts in two main stages: light-dependent reactions in thylakoids and the Calvin cycle in the stroma."',
+        'Extract decisions, deadlines, and owners from this meeting note: "Budget approved for $1,200 cloud hosting. Marketing assets due May 15. Weekly review every Tuesday at 9 AM."',
+        'Create a bilingual Khmer & English summary report from this class announcement: "Midterm covers Chapters 1 to 4. Submit your PDF project before Thursday 5 PM."',
       ];
     case 'ai-quiz-generator':
     case 'ai-flashcards':
@@ -148,6 +148,23 @@ export function formatFriendlyAiError(rawMessage: string, isKm: boolean): string
   const upper = rawMessage.toUpperCase();
 
   if (
+    upper.includes('VERIFY ORGANIZATION') ||
+    upper.includes('ORGANIZATION VERIFICATION') ||
+    upper.includes('MUST BE VERIFIED') ||
+    (upper.includes('GPT-IMAGE-1') && upper.includes('DOES NOT EXIST'))
+  ) {
+    return isKm
+      ? 'ម៉ូដែលកែរូបភាព gpt-image-1 របស់ OpenAI តម្រូវឱ្យផ្ទៀងផ្ទាត់អត្តសញ្ញាណ (Verify Organization) ជាមុននៅលើ platform.openai.com/settings/organization/general ទើបអាចកែរូប ឬសាកឈុតដោយ AI បាន (ទោះបន្ថែម $5 Credits ហើយក៏ដោយ)។ ទោះយ៉ាងណា «ផ្តាច់ Background ដោយ AI» និងប្តូរពណ៌/ឈុតគំរូនៅលើស្ទូឌីយោនៅដំណើរការធម្មតា!'
+      : 'OpenAI restricts gpt-image-1 photo editing until your organization completes Identity Verification (platform.openai.com/settings/organization/general -> Verify Organization), even after adding billing credits. On-device "AI Remove Background" and suit templates still work immediately!';
+  }
+
+  if (upper.includes('PDF ATTACHMENTS REQUIRE GEMINI')) {
+    return isKm
+      ? 'ការអានឯកសារ PDF ផ្ទាល់តម្រូវឱ្យមាន GEMINI_API_KEY។ បើប្រើតែ OpenAI សូម Copy អត្ថបទ ឬថតរូបភាព (Screenshot) ភ្ជាប់ជំនួស។'
+      : rawMessage;
+  }
+
+  if (
     upper.includes('RATE LIMIT') ||
     upper.includes('QUOTA') ||
     upper.includes('RESOURCE_EXHAUSTED')
@@ -175,19 +192,19 @@ export function formatFriendlyAiError(rawMessage: string, isKm: boolean): string
 
   if (upper.includes('BILLING') || upper.includes('CREDITS')) {
     return isKm
-      ? 'គណនី OpenAI API Key របស់អ្នកត្រូវការបន្ថែម Credits នៅលើ platform.openai.com > Billing ជាមុនសិន ទើបអាចបង្កើតរូបភាព ឬប្រើ OpenAI បាន (ឬប្រព័ន្ធនឹងប្រើ Gemini ជំនួសសម្រាប់អត្ថបទ)។'
+      ? 'គណនី OpenAI API Key របស់អ្នកត្រូវការបន្ថែម Credits នៅលើ platform.openai.com > Billing ជាមុនសិន ទើបអាចបង្កើតរូបភាព ឬប្រើ OpenAI បាន (ហើយត្រូវចាំ ២-៥ នាទី ឬបង្កើត Key ថ្មីបើទើបបង់លុយ)។'
       : 'Your OpenAI API key needs billing credits added at platform.openai.com/settings/organization/billing before image requests can run.';
   }
 
   if (upper.includes('OPENAI_API_KEY') || upper.includes('OPENAI KEY')) {
     return isKm
-      ? 'មិនទាន់បានភ្ជាប់ OPENAI_API_KEY ទេ។ សូមបញ្ចូលក្នុង Settings > Secrets (AI Studio) ឬ Environment Variables (Vercel)។'
-      : 'OPENAI_API_KEY is not configured yet. Please add it in Settings > Secrets or Vercel Environment Variables.';
+      ? 'មិនទាន់បានភ្ជាប់ OPENAI_API_KEY ឬ Key មិនត្រឹមត្រូវ។ សូមពិនិត្យក្នុង Settings > Secrets (AI Studio) ឬ Environment Variables (Vercel) រួច Deploy ឡើងវិញ។'
+      : 'OPENAI_API_KEY is missing or invalid. Please check Settings > Secrets or Vercel Environment Variables and redeploy.';
   }
 
   if (upper.includes('NOT CONFIGURED') || upper.includes('GEMINI_API_KEY')) {
     return isKm
-      ? 'មិនទាន់បានភ្ជាប់ API Key ទេ។ សូមបញ្ចូល GEMINI_API_KEY និង/ឬ OPENAI_API_KEY ក្នុង Settings > Secrets។'
+      ? 'មិនទាន់បានភ្ជាប់ API Key ទេ។ សូមបញ្ចូល GEMINI_API_KEY ឬ OPENAI_API_KEY ក្នុង Settings > Secrets (ឬ Vercel Environment Variables) រួច Deploy ឡើងវិញ។'
       : rawMessage;
   }
 

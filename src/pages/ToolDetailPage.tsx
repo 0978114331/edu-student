@@ -541,7 +541,10 @@ export default function ToolDetailPage() {
       setError(null);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       voiceStreamRef.current = stream;
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const mimeType =
+        ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) =>
+          MediaRecorder.isTypeSupported(m)
+        ) ?? '';
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = (ev) => {
@@ -554,11 +557,17 @@ export default function ToolDetailPage() {
           window.clearInterval(voiceTimerRef.current);
           voiceTimerRef.current = null;
         }
-        const finalType = recorder.mimeType || 'audio/webm';
+        const finalType = recorder.mimeType || mimeType || 'audio/webm';
         const blob = new Blob(chunks, { type: finalType });
-        if (blob.size > 0) {
-          void transcribeAndSummarizeBlob(blob, finalType);
+        if (blob.size < 400) {
+          setError(
+            isKm
+              ? 'ការថតសំឡេងខ្លីពេក ឬមិនឮសំឡេងទេ។ សូមនិយាយឱ្យបានច្បាស់យ៉ាងតិច ១-២ វិនាទី រួចចុចបញ្ឈប់។'
+              : 'Recording was too short or silent. Please speak for at least 1–2 seconds before stopping.'
+          );
+          return;
         }
+        void transcribeAndSummarizeBlob(blob, finalType);
       };
       voiceRecorderRef.current = recorder;
       setVoiceSeconds(0);
@@ -576,6 +585,34 @@ export default function ToolDetailPage() {
     }
   }
 
+  function inferAudioMimeType(file: File): string {
+    const rawType = (file.type || '').toLowerCase().trim();
+    if (rawType.startsWith('audio/')) {
+      if (rawType === 'audio/x-m4a' || rawType === 'audio/m4a') return 'audio/mp4';
+      if (rawType === 'audio/mp3') return 'audio/mpeg';
+      return rawType;
+    }
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    switch (ext) {
+      case 'm4a':
+      case 'mp4':
+        return 'audio/mp4';
+      case 'wav':
+        return 'audio/wav';
+      case 'ogg':
+      case 'oga':
+        return 'audio/ogg';
+      case 'webm':
+        return 'audio/webm';
+      case 'aac':
+        return 'audio/aac';
+      case 'flac':
+        return 'audio/flac';
+      default:
+        return 'audio/mpeg';
+    }
+  }
+
   async function handleAudioFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -588,7 +625,7 @@ export default function ToolDetailPage() {
       setError(isKm ? 'ឯកសារសំឡេងត្រូវតែមានទំហំតូចជាង 10 MB។' : 'Audio file must be under 10 MB.');
       return;
     }
-    const inferredMime = file.type && file.type.startsWith('audio/') ? file.type : 'audio/mpeg';
+    const inferredMime = inferAudioMimeType(file);
     await transcribeAndSummarizeBlob(file, inferredMime);
   }
 
@@ -734,6 +771,68 @@ export default function ToolDetailPage() {
                   {tr.description}
                 </p>
               </div>
+
+              {isVoiceReportTool && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                  <button
+                    type="button"
+                    disabled={running || voiceProcessing}
+                    onClick={toggleVoiceReportRecording}
+                    className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
+                      voiceRecording
+                        ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 animate-pulse'
+                        : 'border-brand-500/40 bg-brand-50/60 dark:bg-brand-950/30 text-slate-900 dark:text-white hover:border-brand-500'
+                    } disabled:opacity-50`}
+                  >
+                    <div
+                      className={`grid place-items-center w-10 h-10 rounded-xl shrink-0 ${
+                        voiceRecording ? 'bg-rose-600 text-white' : 'bg-brand-600 text-white'
+                      }`}
+                    >
+                      {voiceRecording ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold">
+                        {voiceRecording
+                          ? isKm
+                            ? `បញ្ឈប់ និងសង្ខេប (${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, '0')})`
+                            : `Stop & Summarize (${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, '0')})`
+                          : isKm
+                            ? 'ថតសំឡេងរបាយការណ៍ឥឡូវនេះ'
+                            : 'Record Voice Report Now'}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {isKm ? 'និយាយខ្មែរ ឬអង់គ្លេស រួច AI នឹងសង្ខេបជារបាយការណ៍' : 'Speak in Khmer or English to auto-summarize'}
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={running || voiceRecording || voiceProcessing}
+                    onClick={() => audioInputRef.current?.click()}
+                    className="flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 text-left hover:border-brand-500/60 transition-all disabled:opacity-50"
+                  >
+                    <div className="grid place-items-center w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-brand-600 dark:text-brand-400 shrink-0">
+                      {voiceProcessing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">
+                        {voiceProcessing
+                          ? isKm
+                            ? 'កំពុងបំប្លែងសំឡេង...'
+                            : 'Transcribing audio...'
+                          : isKm
+                            ? 'ផ្ទុកឯកសារសំឡេង (MP3 / WAV / M4A)'
+                            : 'Upload Audio File (MP3 / WAV / M4A)'}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {isKm ? 'ជ្រើសរើសឯកសារសំឡេងរហូតដល់ 10 MB' : 'Upload recorded audio up to 10 MB'}
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {starterPrompts.map((prompt) => (

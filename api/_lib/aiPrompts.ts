@@ -306,6 +306,9 @@ export function mapGeminiError(err: unknown): MappedAiError {
     codeFromErr === 'OPENAI_BILLING_REQUIRED' ||
     codeFromErr === 'OPENAI_KEY_INVALID' ||
     codeFromErr === 'OPENAI_RATE_LIMIT' ||
+    codeFromErr === 'OPENAI_ORG_VERIFICATION_REQUIRED' ||
+    codeFromErr === 'OPENAI_MODEL_NOT_FOUND' ||
+    codeFromErr === 'PDF_REQUIRES_GEMINI' ||
     codeFromErr === 'BAD_IMAGE'
   ) {
     return {
@@ -327,7 +330,8 @@ export function mapGeminiError(err: unknown): MappedAiError {
     return {
       status: 503,
       code: 'GEMINI_API_KEY_MISSING',
-      message: 'AI service is not configured yet. Please add your Gemini API key in Settings > Secrets.',
+      message:
+        'AI service is not configured yet. Please add GEMINI_API_KEY or OPENAI_API_KEY in Settings > Secrets or Vercel Environment Variables.',
     };
   }
 
@@ -474,7 +478,7 @@ export function detectGroundingMode(messages: unknown, toolSlug?: string): Groun
     return 'none';
   }
   if (!Array.isArray(messages) || messages.length === 0) {
-    return !toolSlug || toolSlug === 'ai-chat' || toolSlug === 'ai-research' ? 'search' : 'none';
+    return toolSlug === 'ai-research' ? 'search' : 'none';
   }
 
   let latestUserText = '';
@@ -491,8 +495,6 @@ export function detectGroundingMode(messages: unknown, toolSlug?: string): Groun
   }
 
   if (
-    !toolSlug ||
-    toolSlug === 'ai-chat' ||
     toolSlug === 'ai-research' ||
     SEARCH_EXPLICIT_KEYWORDS.some((kw) => latestUserText.includes(kw))
   ) {

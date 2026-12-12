@@ -90,6 +90,20 @@ export function buildOpenAiMessages(
     }
 
     const trimmed = rawContent.trim().slice(0, 16000);
+    const hasImages = parts.some((p) => p.type === 'image_url');
+    if (!hasImages) {
+      const textOnly = [
+        ...parts.map((p) => (p.type === 'text' ? p.text : '')).filter(Boolean),
+        trimmed,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      if (textOnly) {
+        out.push({ role: 'user', content: textOnly });
+      }
+      continue;
+    }
+
     if (trimmed) {
       parts.push({ type: 'text', text: trimmed });
     } else if (parts.length > 0) {
@@ -104,7 +118,7 @@ export function buildOpenAiMessages(
   return out;
 }
 
-function parseOpenAiErrorPayload(status: number, bodyText: string): OpenAiRequestError {
+export function parseOpenAiErrorPayload(status: number, bodyText: string): OpenAiRequestError {
   let msg = bodyText || `OpenAI API error (${status})`;
   let apiCode = '';
 
@@ -122,6 +136,7 @@ function parseOpenAiErrorPayload(status: number, bodyText: string): OpenAiReques
   if (
     status === 402 ||
     upper.includes('INSUFFICIENT_QUOTA') ||
+    upper.includes('EXCEEDED YOUR CURRENT QUOTA') ||
     upper.includes('BILLING') ||
     upper.includes('CREDIT')
   ) {
@@ -138,6 +153,28 @@ function parseOpenAiErrorPayload(status: number, bodyText: string): OpenAiReques
       'OPENAI_KEY_INVALID'
     );
   }
+  if (
+    upper.includes('MUST BE VERIFIED') ||
+    upper.includes('VERIFY YOUR ORGANIZATION') ||
+    (upper.includes('GPT-IMAGE-1') &&
+      (upper.includes('DOES NOT EXIST') ||
+        upper.includes('MODEL_NOT_FOUND') ||
+        upper.includes('DO NOT HAVE ACCESS')))
+  ) {
+    return new OpenAiRequestError(
+      "OpenAI requires Organization Verification (ID check at platform.openai.com/settings/organization/general -> Verify Organization) before using gpt-image-1, even after adding billing credits.",
+      403,
+      'OPENAI_ORG_VERIFICATION_REQUIRED'
+    );
+  }
+  if (
+    status === 404 ||
+    upper.includes('MODEL_NOT_FOUND') ||
+    upper.includes('DOES NOT EXIST') ||
+    upper.includes('DO NOT HAVE ACCESS')
+  ) {
+    return new OpenAiRequestError(msg, status >= 400 ? status : 404, 'OPENAI_MODEL_NOT_FOUND');
+  }
   if (status === 429) {
     return new OpenAiRequestError(
       'OpenAI rate limit exceeded. Please wait a moment and try again.',
@@ -145,7 +182,11 @@ function parseOpenAiErrorPayload(status: number, bodyText: string): OpenAiReques
       'OPENAI_RATE_LIMIT'
     );
   }
-  return new OpenAiRequestError(msg, status >= 400 ? status : 500, apiCode || 'OPENAI_ERROR');
+  const normalizedCode =
+    apiCode && apiCode.toUpperCase().startsWith('OPENAI_')
+      ? apiCode.toUpperCase()
+      : 'OPENAI_ERROR';
+  return new OpenAiRequestError(msg, status >= 400 ? status : 500, normalizedCode);
 }
 
 export async function* streamOpenAiChat(params: {
@@ -155,60 +196,74 @@ export async function* streamOpenAiChat(params: {
 }): AsyncGenerator<string> {
   const apiKey = getOpenAiKey();
   const payloadMessages = buildOpenAiMessages(params.messages, params.systemInstruction);
+  const candidateModels = params.model
+    ? Array.from(new Set([params.model, 'gpt-4o-mini']))
+    : ['gpt-4o', 'gpt-4o-mini'];
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: params.model ?? 'gpt-4o',
-      messages: payloadMessages,
-      stream: true,
-      temperature: 0.3,
-    }),
-  });
+  let lastErr: unknown;
+  for (const model of candidateModels) {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: payloadMessages,
+        stream: true,
+        temperature: 0.3,
+      }),
+    });
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw parseOpenAiErrorPayload(response.status, errText);
-  }
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      const parsedErr = parseOpenAiErrorPayload(response.status, errText);
+      lastErr = parsedErr;
+      if (parsedErr.code === 'OPENAI_MODEL_NOT_FOUND' || parsedErr.code === 'OPENAI_ORG_VERIFICATION_REQUIRED') {
+        continue;
+      }
+      throw parsedErr;
+    }
 
-  const reader = response.body?.getReader();
-  if (!reader) {
-    throw new OpenAiRequestError('OpenAI stream unavailable', 502, 'STREAM_UNAVAILABLE');
-  }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new OpenAiRequestError('OpenAI stream unavailable', 502, 'OPENAI_STREAM_UNAVAILABLE');
+    }
 
-  const decoder = new TextDecoder();
-  let buffer = '';
+    const decoder = new TextDecoder();
+    let buffer = '';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? '';
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
 
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line || !line.startsWith('data:')) continue;
-      const dataStr = line.slice(5).trim();
-      if (dataStr === '[DONE]') return;
-      try {
-        const parsed = JSON.parse(dataStr) as {
-          choices?: Array<{ delta?: { content?: string } }>;
-        };
-        const delta = parsed.choices?.[0]?.delta?.content;
-        if (typeof delta === 'string' && delta.length > 0) {
-          yield delta;
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith('data:')) continue;
+        const dataStr = line.slice(5).trim();
+        if (dataStr === '[DONE]') return;
+        try {
+          const parsed = JSON.parse(dataStr) as {
+            choices?: Array<{ delta?: { content?: string } }>;
+          };
+          const delta = parsed.choices?.[0]?.delta?.content;
+          if (typeof delta === 'string' && delta.length > 0) {
+            yield delta;
+          }
+        } catch {
+          // Ignore partial chunk JSON
         }
-      } catch {
-        // Ignore partial chunk JSON
       }
     }
+    return;
   }
+
+  throw lastErr ?? new OpenAiRequestError('OpenAI chat request failed.', 502, 'OPENAI_ERROR');
 }
 
 export async function runOpenAiPrompt(params: {
@@ -222,33 +277,46 @@ export async function runOpenAiPrompt(params: {
     [{ role: 'user', content: params.input, attachments: params.attachments }],
     params.systemInstruction
   );
+  const candidateModels = params.model
+    ? Array.from(new Set([params.model, 'gpt-4o-mini']))
+    : ['gpt-4o', 'gpt-4o-mini'];
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: params.model ?? 'gpt-4o',
-      messages: payloadMessages,
-      temperature: 0.3,
-    }),
-  });
+  let lastErr: unknown;
+  for (const model of candidateModels) {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: payloadMessages,
+        temperature: 0.3,
+      }),
+    });
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw parseOpenAiErrorPayload(response.status, errText);
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      const parsedErr = parseOpenAiErrorPayload(response.status, errText);
+      lastErr = parsedErr;
+      if (parsedErr.code === 'OPENAI_MODEL_NOT_FOUND' || parsedErr.code === 'OPENAI_ORG_VERIFICATION_REQUIRED') {
+        continue;
+      }
+      throw parsedErr;
+    }
+
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = payload.choices?.[0]?.message?.content?.trim();
+    if (!text) {
+      throw new OpenAiRequestError('OpenAI returned an empty response.', 502, 'OPENAI_EMPTY');
+    }
+    return text;
   }
 
-  const payload = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const text = payload.choices?.[0]?.message?.content?.trim();
-  if (!text) {
-    throw new OpenAiRequestError('OpenAI returned an empty response.', 502, 'OPENAI_EMPTY');
-  }
-  return text;
+  throw lastErr ?? new OpenAiRequestError('OpenAI prompt request failed.', 502, 'OPENAI_ERROR');
 }
 
 export async function generateOpenAiImage(params: {
@@ -322,7 +390,7 @@ export async function generateOpenAiImage(params: {
     }
   }
 
-  throw lastErr ?? new OpenAiRequestError('Failed to generate image via OpenAI.', 502, 'IMAGE_FAILED');
+  throw lastErr ?? new OpenAiRequestError('Failed to generate image via OpenAI.', 502, 'OPENAI_IMAGE_FAILED');
 }
 
 function decodeDataUrlToBlob(dataUrl: string): Blob {
@@ -344,20 +412,12 @@ export async function virtualTryOnOpenAi(params: {
   mode?: 'tryon' | 'retouch';
 }): Promise<{ imageDataUrl: string; model: string }> {
   const apiKey = getOpenAiKey();
-
-  const form = new FormData();
-  form.append('model', 'gpt-image-1');
-  form.append('size', '1024x1536');
-
   const personBlob = decodeDataUrlToBlob(params.personDataUrl);
-  form.append('image[]', personBlob, 'person.png');
-
   const isRetouchOnly = params.mode === 'retouch' && !params.outfitDataUrl;
-
-  if (params.outfitDataUrl && params.mode !== 'retouch') {
-    const outfitBlob = decodeDataUrlToBlob(params.outfitDataUrl);
-    form.append('image[]', outfitBlob, 'outfit.png');
-  }
+  const outfitBlob =
+    params.outfitDataUrl && params.mode !== 'retouch'
+      ? decodeDataUrlToBlob(params.outfitDataUrl)
+      : null;
 
   const prompt = isRetouchOnly
     ? [
@@ -366,7 +426,7 @@ export async function virtualTryOnOpenAi(params: {
         'Fix imperfect lighting or phone selfie flaws: remove harsh reflections or screen glare on eyeglasses, gently even out shadows and harsh blemishes while keeping natural skin texture, tidy stray hair flyaways cleanly around the edges, straighten subtle head/shoulder posture symmetry, and ensure clothing looks neatly pressed.',
         `Replace the background completely with a clean, smooth, even studio portrait backdrop in exact hex color ${params.bgHex} with soft three-point studio front lighting and sharp photographic focus.`,
       ].join(' ')
-    : params.outfitDataUrl
+    : outfitBlob
     ? [
         `Create a crisp, handsome, high-definition professional ${params.sizeLabel} studio ID portrait photo.`,
         'Preserve the exact face, facial features, natural skin tone, eyes, glasses frame, hair, and expression of the person in the FIRST image with 100% likeness.',
@@ -382,39 +442,57 @@ export async function virtualTryOnOpenAi(params: {
         `Set a smooth studio background in exact color ${params.bgHex} with clean soft front studio lighting.`,
       ].join(' ');
 
-  form.append('prompt', prompt);
+  const candidateModels = ['gpt-image-1', 'gpt-image-1-mini'];
+  let firstModelErr: unknown;
 
-  const res = await fetch('https://api.openai.com/v1/images/edits', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: form,
-  });
+  for (const model of candidateModels) {
+    const form = new FormData();
+    form.append('model', model);
+    form.append('size', '1024x1536');
+    form.append('image[]', personBlob, 'person.png');
+    if (outfitBlob) {
+      form.append('image[]', outfitBlob, 'outfit.png');
+    }
+    form.append('prompt', prompt);
 
-  if (!res.ok) {
+    const res = await fetch('https://api.openai.com/v1/images/edits', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: form,
+    });
+
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: Array<{ b64_json?: string; url?: string }>;
+      };
+      const first = json.data?.[0];
+      if (first?.b64_json) {
+        return {
+          imageDataUrl: `data:image/png;base64,${first.b64_json}`,
+          model,
+        };
+      }
+      if (first?.url) {
+        return {
+          imageDataUrl: first.url,
+          model,
+        };
+      }
+      throw new OpenAiRequestError('OpenAI studio photo editor returned an empty image.', 502, 'OPENAI_TRYON_EMPTY');
+    }
+
     const errText = await res.text().catch(() => '');
-    throw parseOpenAiErrorPayload(res.status, errText);
+    const parsedErr = parseOpenAiErrorPayload(res.status, errText);
+    if (!firstModelErr) firstModelErr = parsedErr;
+
+    if (parsedErr.status === 401 || parsedErr.status === 402 || parsedErr.status === 429) {
+      throw parsedErr;
+    }
   }
 
-  const json = (await res.json()) as {
-    data?: Array<{ b64_json?: string; url?: string }>;
-  };
-  const first = json.data?.[0];
-  if (first?.b64_json) {
-    return {
-      imageDataUrl: `data:image/png;base64,${first.b64_json}`,
-      model: 'gpt-image-1',
-    };
-  }
-  if (first?.url) {
-    return {
-      imageDataUrl: first.url,
-      model: 'gpt-image-1',
-    };
-  }
-
-  throw new OpenAiRequestError('OpenAI studio photo editor returned an empty image.', 502, 'TRYON_EMPTY');
+  throw firstModelErr ?? new OpenAiRequestError('OpenAI studio photo editor failed.', 502, 'OPENAI_TRYON_FAILED');
 }
 
 export async function transcribeAudioWithOpenAi(params: {

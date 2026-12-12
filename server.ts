@@ -151,25 +151,59 @@ async function startServer() {
       }
 
       if (!geminiReady) {
+        if (openAiReady && hasPdf) {
+          throw new OpenAiRequestError(
+            'PDF attachments require GEMINI_API_KEY. With OpenAI only, please paste text or attach an image/screenshot instead.',
+            400,
+            'PDF_REQUIRES_GEMINI'
+          );
+        }
         throw new Error('GEMINI_API_KEY_MISSING');
       }
 
       let geminiMetaSent = false;
-      for await (const chunk of streamChatReply(messages, lang, safeToolContext)) {
-        if (!geminiMetaSent) {
-          res.write(
-            `data: ${JSON.stringify({
-              engine: 'gemini',
-              model: 'gemini-4-hydrogen',
-              ...(tryOpenAiFirst ? { fallbackFrom: 'openai' } : {}),
-            })}\n\n`
-          );
-          geminiMetaSent = true;
+      try {
+        for await (const chunk of streamChatReply(messages, lang, safeToolContext)) {
+          if (!geminiMetaSent) {
+            res.write(
+              `data: ${JSON.stringify({
+                engine: 'gemini',
+                model: 'gemini-4-hydrogen',
+                ...(tryOpenAiFirst ? { fallbackFrom: 'openai' } : {}),
+              })}\n\n`
+            );
+            geminiMetaSent = true;
+          }
+          res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
         }
-        res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
+        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        res.end();
+      } catch (geminiErr) {
+        if (!geminiMetaSent && !tryOpenAiFirst && openAiReady && !hasPdf) {
+          let fallbackOpenAiSent = false;
+          for await (const chunk of streamOpenAiChat({
+            messages,
+            systemInstruction,
+            model: 'gpt-4o',
+          })) {
+            if (!fallbackOpenAiSent) {
+              res.write(
+                `data: ${JSON.stringify({
+                  engine: 'openai',
+                  model: 'gpt-4o',
+                  fallbackFrom: 'gemini',
+                })}\n\n`
+              );
+              fallbackOpenAiSent = true;
+            }
+            res.write(`data: ${JSON.stringify({ text: chunk })}\n\n`);
+          }
+          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+          res.end();
+          return;
+        }
+        throw geminiErr;
       }
-      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-      res.end();
     } catch (err) {
       const mapped = mapGeminiError(err);
       res.write(`data: ${JSON.stringify({ error: mapped.message, code: mapped.code })}\n\n`);
@@ -222,7 +256,14 @@ async function startServer() {
         }
       }
 
-      if (!geminiReady && openAiReady && !hasPdf) {
+      if (!geminiReady && openAiReady) {
+        if (hasPdf) {
+          throw new OpenAiRequestError(
+            'PDF attachments require GEMINI_API_KEY. With OpenAI only, please paste text or attach an image/screenshot instead.',
+            400,
+            'PDF_REQUIRES_GEMINI'
+          );
+        }
         const output = await runOpenAiPrompt({
           input: safeInput,
           attachments,
@@ -233,15 +274,29 @@ async function startServer() {
         return;
       }
 
-      const output = await runToolPrompt({
-        slug: safeSlug,
-        name: safeName,
-        description: safeDesc,
-        input: safeInput,
-        attachments,
-        lang: safeLang,
-      });
-      res.json({ output, engine: 'gemini', model: 'gemini-4-hydrogen' });
+      try {
+        const output = await runToolPrompt({
+          slug: safeSlug,
+          name: safeName,
+          description: safeDesc,
+          input: safeInput,
+          attachments,
+          lang: safeLang,
+        });
+        res.json({ output, engine: 'gemini', model: 'gemini-4-hydrogen' });
+      } catch (geminiErr) {
+        if (!preferOpenAi && openAiReady && !hasPdf) {
+          const output = await runOpenAiPrompt({
+            input: safeInput,
+            attachments,
+            systemInstruction: getToolSystemInstruction(safeSlug, safeName, safeDesc, safeLang),
+            model: 'gpt-4o',
+          });
+          res.json({ output, engine: 'openai', model: 'gpt-4o' });
+          return;
+        }
+        throw geminiErr;
+      }
     } catch (err) {
       const mapped = mapGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
@@ -337,7 +392,8 @@ async function startServer() {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
-      const mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim() : 'audio/webm';
+      const rawMime = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : 'audio/webm';
+      const mimeType = rawMime === 'video/mp4' ? 'audio/mp4' : rawMime;
       const lang = typeof body.lang === 'string' ? body.lang : undefined;
 
       if (!audioBase64 || audioBase64.length > 16_000_000 || !mimeType.startsWith('audio/')) {
@@ -376,7 +432,7 @@ async function startServer() {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, allowedHosts: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);

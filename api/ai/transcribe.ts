@@ -54,7 +54,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
-    const mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim() : 'audio/webm';
+    const rawMime = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : 'audio/webm';
+    const mimeType = rawMime === 'video/mp4' ? 'audio/mp4' : rawMime;
     const lang = typeof body.lang === 'string' ? body.lang : undefined;
 
     if (!audioBase64 || audioBase64.length > 16_000_000) {

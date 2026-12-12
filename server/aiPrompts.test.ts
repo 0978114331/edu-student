@@ -11,6 +11,16 @@ import {
   isRateLimitOrTransientError,
   mapGeminiError,
 } from './aiPrompts.ts';
+import {
+  getEnginePreference,
+  hasBinaryPdfAttachment,
+  isImageGenerationTool,
+} from './aiRouter.ts';
+import {
+  buildOpenAiMessages,
+  OpenAiRequestError,
+  parseOpenAiErrorPayload,
+} from './openai.ts';
 
 test('buildChatContents converts user and assistant turns and merges consecutive roles', () => {
   const contents = buildChatContents([
@@ -157,12 +167,6 @@ test('isRateLimitOrTransientError recognizes 429, quota, and 503 errors', () => 
   assert.match(mapped.message, /19s/);
 });
 
-import {
-  getEnginePreference,
-  hasBinaryPdfAttachment,
-  isImageGenerationTool,
-} from './aiRouter.ts';
-import { OpenAiRequestError } from './openai.ts';
 
 test('getEnginePreference routes Math, Presentation, and Image tools to OpenAI and others to Gemini', () => {
   assert.equal(getEnginePreference('ai-math-solver'), 'openai');
@@ -247,10 +251,68 @@ test('extractGroundingLinksMarkdown deduplicates and excludes URLs already prese
   assert.match(md, /\[Phnom Penh Library\]\(https:\/\/maps\.google\.com\/\?cid=123\)/);
 });
 
+
 test('getToolSystemInstruction includes specialized Voice Report Summarizer guidance', () => {
   const voicePrompt = getToolSystemInstruction('ai-voice-report', undefined, undefined, 'km');
   assert.match(voicePrompt, /Executive Summary/);
   assert.match(voicePrompt, /Action Items/);
+});
+
+test('parseOpenAiErrorPayload maps gpt-image-1 verification and model_not_found errors cleanly', () => {
+  const unverified = parseOpenAiErrorPayload(
+    404,
+    JSON.stringify({
+      error: { message: "The model 'gpt-image-1' does not exist.", code: 'model_not_found' },
+    })
+  );
+  assert.equal(unverified.status, 403);
+  assert.equal(unverified.code, 'OPENAI_ORG_VERIFICATION_REQUIRED');
+  const mappedUnverified = mapGeminiError(unverified);
+  assert.equal(mappedUnverified.status, 403);
+  assert.equal(mappedUnverified.code, 'OPENAI_ORG_VERIFICATION_REQUIRED');
+  assert.match(mappedUnverified.message, /Verify Organization/i);
+
+  const otherModel = parseOpenAiErrorPayload(
+    404,
+    JSON.stringify({
+      error: { message: "The model 'custom-xyz' does not exist.", code: 'model_not_found' },
+    })
+  );
+  assert.equal(otherModel.code, 'OPENAI_MODEL_NOT_FOUND');
+
+  const quotaZero = parseOpenAiErrorPayload(
+    429,
+    JSON.stringify({
+      error: {
+        message: 'You exceeded your current quota, please check your plan and billing details.',
+        code: 'insufficient_quota',
+      },
+    })
+  );
+  assert.equal(quotaZero.status, 402);
+  assert.equal(quotaZero.code, 'OPENAI_BILLING_REQUIRED');
+
+  const pdfErr = mapGeminiError(
+    new OpenAiRequestError('PDF attachments require GEMINI_API_KEY.', 400, 'PDF_REQUIRES_GEMINI')
+  );
+  assert.equal(pdfErr.status, 400);
+  assert.equal(pdfErr.code, 'PDF_REQUIRES_GEMINI');
+});
+
+test('buildOpenAiMessages keeps text-only turns as string content and preserves image turns', () => {
+  const msgs = buildOpenAiMessages(
+    [
+      { role: 'user', content: 'Hello OpenAI' },
+      {
+        role: 'user',
+        content: 'Describe this photo',
+        attachments: [{ name: 'pic.png', mimeType: 'image/png', kind: 'image', data: 'abc' }],
+      },
+    ],
+    'System prompt'
+  );
+  assert.equal(msgs[1].content, 'Hello OpenAI');
+  assert.ok(Array.isArray(msgs[2].content));
 });
 
 
